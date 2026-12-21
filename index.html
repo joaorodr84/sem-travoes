@@ -20,7 +20,7 @@ p{margin:16px;text-align:center;opacity:.6}
 </head>
 <body>
 <canvas id="c" aria-label="Jogo de corrida em cadeira de rodas"></canvas>
-<div><button id="test" type="button">Nível de teste: começar aos 450 m</button> <button id="lang" type="button">English</button></div>
+<div><button id="lang" type="button">English</button></div>
 <p id="help">Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa</p>
 <script>
 (function(){
@@ -28,9 +28,7 @@ p{margin:16px;text-align:center;opacity:.6}
 var cv=document.getElementById('c'),g=cv.getContext('2d');
 var H=340,W=800,GY=295,PX=70,TAU=Math.PI*2;
 var V0=680,GRAV=2300,k=1;
-var state='ready',y,vy,held=false,speed,dist,obs,gap,clock=0,rot=0,overAt=0,best=0,specks=[],clouds=[],night=0,used=false,after=0,test=false;
-// one-off wipe of the test scores, asked for on 21 December 2026
-try{if(!localStorage.getItem('wheelrun-reset-1')){['wheelrun-best','wheelrun-scores','wheelrun-initials'].forEach(function(n){localStorage.removeItem(n)});localStorage.setItem('wheelrun-reset-1','1')}}catch(e){}
+var state='ready',y,vy,held=false,speed,dist,obs,gap,clock=0,rot=0,overAt=0,best=0,specks=[],clouds=[],night=0,used=false,after=0;
 try{best=+localStorage.getItem('wheelrun-best')||0}catch(e){}
 
 /* ---- high scores (kept in this browser only) ---- */
@@ -73,7 +71,7 @@ function resize(){
   k=cv.width/W;
 }
 function reset(){
-  y=0;vy=0;speed=test?492:290;dist=test?450*25:0;night=0;used=false;after=0;obs=[];gap=320;
+  y=0;vy=0;speed=290;dist=0;night=0;used=false;after=0;obs=[];gap=320;
   specks=[];for(var i=0;i<40;i++)specks.push({x:Math.random()*800,y:GY+5+Math.random()*22,w:1+Math.random()*5});
   clouds=[{x:260,y:85},{x:620,y:115}];
 }
@@ -82,19 +80,15 @@ function reset(){
    people say, shown on the game over screen where there is time to read it; same order in both */
 var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
-    test:'Nível de teste: começar aos 450 m',back:'Voltar ao jogo normal',
     help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa',
     title:'SEM TRAVÕES',start:'CARREGA EM ESPAÇO OU TOCA',paused:'EM PAUSA',over:'F I M   D O   J O G O',
-    again:'espaço ou toque para tentar outra vez',testLevel:'NÍVEL DE TESTE',
     double:'SALTO DUPLO DISPONÍVEL',doubleHow:'carrega outra vez no ar',
     newHigh:'NOVO RECORDE',pick:'ESCOLHE OUTRAS LETRAS',howType:'escreve, ou toca nas setas',
     table:'RECORDES',yours:'A TUA PONTUAÇÃO',play:'ESPAÇO OU TOQUE PARA JOGAR OUTRA VEZ',
     phrases:['COITADINHO!','ÉS UM EXEMPLO!','PRECISAS DE AJUDA?','QUE GUERREIRO!','FOI ACIDENTE?','MAL EMPREGADO, É TÃO LINDO!']},
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
-    test:'Test level: start at 450 m',back:'Back to the normal game',
     help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause',
     title:'NO BRAKES',start:'PRESS SPACE OR TAP',paused:'PAUSED',over:'G A M E   O V E R',
-    again:'space or tap to try again',testLevel:'TEST LEVEL',
     double:'DOUBLE HOP UNLOCKED',doubleHow:'press again in the air',
     newHigh:'NEW HIGH SCORE',pick:'PICK OTHER LETTERS',howType:'type, or tap the arrows',
     table:'HIGH SCORES',yours:'YOUR SCORE',play:'SPACE OR TAP TO PLAY AGAIN',
@@ -144,7 +138,6 @@ var said=-1;
 function score(){return Math.floor(dist/25)}
 
 function press(){
-  if(state==='over'&&test){if(clock-overAt>0.5){reset();state='run'}return}
   if(state==='over'||state==='enter')return;
   if(state==='table'){if(clock-tableAt<0.6)return;reset();state='run';return}
   if(state==='paused'){state='run';return}
@@ -163,7 +156,7 @@ function hit(o){
 }
 function update(dt){
   clock+=dt;
-  if(state==='over'&&!test&&clock-overAt>2.5)finish();
+  if(state==='over'&&clock-overAt>2.5)finish();
   if(state!=='run')return;
   // first night at 700 points, then colours flip every 300, with a short fade
   var sc=score(),want=sc<700?0:(Math.floor((sc-700)/300)+1)%2;
@@ -189,7 +182,7 @@ function update(dt){
   clouds.forEach(function(c){c.x-=speed*dt*0.12;if(c.x<-60){c.x=W+40;c.y=70+Math.random()*60}});
   if(obs.some(hit)){
     state='over';overAt=clock;held=false;said=(said+1)%L.phrases.length;
-    if(!test&&score()>best){best=score();try{localStorage.setItem('wheelrun-best',best)}catch(e){}}
+    if(score()>best){best=score();try{localStorage.setItem('wheelrun-best',best)}catch(e){}}
   }
 }
 
@@ -339,8 +332,6 @@ function draw(){
     g.fillStyle=bg;g.strokeStyle=ink;g.lineWidth=2;g.beginPath();g.rect(W/2-112,36,224,40);g.fill();g.stroke();
     label(L.double,W/2,54,14);label(L.doubleHow,W/2,69,11);
   }
-  if(test)label(L.testLevel,14,24,15,'left');
-  if(state==='over'&&test)label(L.again,W/2,175,12);
   if(state==='ready'){label(L.title,W/2,128,30);label(L.start,W/2,166,12)}
   if(state==='paused')label(L.paused,W/2,145,18);
   if(state==='over'){label(L.phrases[Math.max(0,said)],W/2,105,24);label(L.over,W/2,145,20)}
@@ -365,16 +356,10 @@ addEventListener('keydown',function(e){
   if(e.code==='KeyP'){if(state==='run')state='paused';else if(state==='paused')state='run'}
 });
 addEventListener('keyup',release);
-var tb=document.getElementById('test');
-tb.addEventListener('pointerdown',function(e){e.stopPropagation()});
-tb.addEventListener('click',function(){
-  test=!test;held=false;reset();state='ready';tb.blur();
-  words();
-});
 var lb=document.getElementById('lang');
 function words(){
   L=TEXT[lang];document.documentElement.lang=L.html;cv.setAttribute('aria-label',L.canvas);
-  tb.textContent=test?L.back:L.test;lb.textContent=L.other;
+  lb.textContent=L.other;
   document.getElementById('help').textContent=L.help;
 }
 lb.addEventListener('pointerdown',function(e){e.stopPropagation()});
@@ -400,7 +385,6 @@ function loop(t){
   draw();requestAnimationFrame(loop);
 }
 reset();resize();requestAnimationFrame(loop);
-window.__t={crash:function(n){dist=n*25;state='over';overAt=clock-2;finish()},tap:tapEntry,st:function(){return{state:state,scores:scores}},spawn:function(){spawn();return obs[obs.length-1].n},jumpTo:function(pts){dist=pts*25;obs=[];gap=9999},press:press,release:release,step:function(){update(1/120)},draw:draw,get:function(){return{state:state,obs:obs,y:y,speed:speed,score:score()}},put:function(o){obs=o}};
 })();
 </script>
 </body>

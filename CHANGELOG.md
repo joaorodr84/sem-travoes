@@ -29,4 +29,3 @@ Open work is listed in [TODO.md](TODO.md).
 - A phrase people say, shown on each game over.
 - Day and night, first at 700 m and then every 300 m.
 - A top 10 with three initials, kept in the browser.
-- A temporary test level that starts at 450 m and records no scores.

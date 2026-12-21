@@ -62,7 +62,9 @@ No `package.json` and nothing to version. Git history is the record.
 ## Tests
 
 No automated suite. Open `index.html` and play the change: start, hop, crash,
-enter initials. The "Nível de teste" button starts the run at 450 m. A change to
+enter initials. There is no test level (SEMTR-2 removed it, so players cannot fake
+a score): to reach a late stage, temporarily raise the starting `dist` and `speed`
+in `reset()` and put them back before committing. A change to
 jumps, speed or obstacle sizes must leave every obstacle passable at the top
 speed (1100) and at the speed where it first appears.
 

@@ -19,5 +19,7 @@ wheelchair runner.*
   together, so every pigeon flies 40% faster.
 - The car grows with speed (about a third of it), because a fixed length could
   be cleared with a single hop once the game got fast.
+- The test level, the one-off score wipe and the `window.__t` debug hooks were
+  removed, so nobody can fake a score from the console before shared high scores.
 - Not yet checked: how hard the tall two-line balloons are for real players, and
   play on a phone held sideways.

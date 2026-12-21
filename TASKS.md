@@ -9,7 +9,6 @@ reused, and never renumbered.
 
 | ID | Task | Status | Commit |
 | --- | --- | --- | --- |
-| SEMTR-2 | Remove the test level and other test leftovers | todo | — |
 | SEMTR-3 | Host the game | todo | — |
 | SEMTR-4 | Shared high scores in a database | todo | — |
 
@@ -17,6 +16,7 @@ reused, and never renumbered.
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-2 | Remove the test level and other test leftovers | done | 2026-12-21 |
 | SEMTR-1 | First playable version | done | 2026-12-21 |
 | SEMTR-8 | Play in Portuguese or English | done | 2026-12-21 |
 | SEMTR-7 | Announce the double hop at the top of the screen | done | 2026-12-21 |
