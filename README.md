@@ -4,7 +4,8 @@ Deficientezinho rolls down a street that was not built for him, faster and
 faster. A one-button endless runner in the style of Chrome's offline dinosaur
 game.
 
-**Play:** open `index.html` in a browser. No install, no build step.
+**Play:** open `index.html` in a browser. No install, no build step. Online:
+https://sem-travoes.deficientezinho.pt
 
 ## Controls
 

@@ -29,7 +29,8 @@ from a feature branch: commit, land on `develop`, delete the branch.
 `main` does not exist yet: it is created by the first release. A release is a
 fast-forward of `main` to `develop` and a push, and only happens when the owner
 asks for it ("release", "ship", "publish"). If `main` can't fast-forward, stop
-and ask. Hosting is not set up yet (SEMTR-3).
+and ask. The game is hosted on Railway (see "Hosting" below); a release is also what
+deploys it.
 
 ## Hotfixes
 
@@ -57,7 +58,17 @@ wrong or missing, why this approach, what was rejected and how it was verified.
 
 ## Versions
 
-No `package.json` and nothing to version. Git history is the record.
+`package.json` exists only so Railway knows how to start `server.js`: it has no
+dependencies and no version. Git history is the record.
+
+## Hosting
+
+Railway runs `server.js`, which serves `index.html` and nothing else. The
+service deploys from `main`, so only a release publishes. Address:
+https://sem-travoes.deficientezinho.pt, a CNAME on Cloudflare (DNS only) to the
+target Railway shows under Settings, Networking, Custom Domain. Playing the game
+locally still needs no server: open `index.html`. To check the server, run
+`PORT=4123 node server.js` and open `localhost:4123`.
 
 ## Tests
 

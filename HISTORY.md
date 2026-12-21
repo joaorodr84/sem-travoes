@@ -23,3 +23,23 @@ wheelchair runner.*
   removed, so nobody can fake a score from the console before shared high scores.
 - Not yet checked: how hard the tall two-line balloons are for real players, and
   play on a phone held sideways.
+
+## Era 2: Hosting
+
+*In plain words: the game gets a web address, served by a small Node server
+on Railway.*
+
+- Railway runs a process, so a dependency-free `server.js` serves `index.html`
+  at `/` and `/index.html`, answers `/healthz` for Railway's healthcheck, and
+  returns 404 elsewhere and 405 for anything but GET and HEAD. Responses are
+  `no-cache`, so a redeploy shows at once.
+- Railway was chosen over Cloudflare Pages or a Worker because the owner's
+  website is already on Railway, and shared high scores (SEMTR-4) will add an
+  API and Postgres to this same server.
+- Copying the game into the website repository was rejected: two copies and
+  coupled deploys.
+- Checked locally: `/` returned 200 with 18206 bytes, the same as
+  `index.html`, `/healthz` 200, `/x` 404 and a POST 405.
+- Not yet done: creating the Railway service, the custom domain
+  `sem-travoes.deficientezinho.pt` and its Cloudflare CNAME, which the owner
+  does by hand.
