@@ -3,7 +3,7 @@
 Every task carries an ID of the form `SEMTR-<n>`. IDs are assigned once, never
 reused, and never renumbered.
 
-**Next ID to assign: `SEMTR-5`**
+**Next ID to assign: `SEMTR-9`**
 
 ## Open
 
@@ -18,3 +18,7 @@ reused, and never renumbered.
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
 | SEMTR-1 | First playable version | done | 2026-12-21 |
+| SEMTR-8 | Play in Portuguese or English | done | 2026-12-21 |
+| SEMTR-7 | Announce the double hop at the top of the screen | done | 2026-12-21 |
+| SEMTR-6 | Hop with the up arrow and Enter too | done | 2026-12-21 |
+| SEMTR-5 | Replace the speech balloons with pigeons | done | 2026-12-21 |

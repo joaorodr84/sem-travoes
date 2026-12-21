@@ -13,8 +13,10 @@ wheelchair runner.*
 - The game was built and tuned outside this repository, then imported whole in
   its first commit, so the git history starts at the finished first version.
 - The name went through several candidates before "Sem Travões".
-- Balloons went by too fast to read, so they drift at half speed while far away
-  and pick up to full speed near the player, leaving the hop as it was.
+- Balloons went by too fast to read, even drifting at half speed, so pigeons
+  replaced them and the phrases stayed on the game over screen.
+- At the speed of the street a pigeon and its poop would reach the player
+  together, so every pigeon flies 40% faster.
 - The car grows with speed (about a third of it), because a fixed length could
   be cleared with a single hop once the game got fast.
 - Not yet checked: how hard the tall two-line balloons are for real players, and

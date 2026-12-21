@@ -9,13 +9,24 @@ Open work is listed in [TODO.md](TODO.md).
 
 ## 2026-12-21
 
+### Changed
+
+- The whole game is in European Portuguese by default, with a button to switch
+  to English.
+- At 1000 m a notice at the top of the screen says, in Portuguese, that the
+  double hop is now available.
+- The up arrow and Enter also hop, besides Space and tap.
+- Pigeons replace the flying speech balloons, which went by too fast to read.
+  All fly 40% faster than the street,
+  and some high ones drop a poop to hop after passing under them. The phrases now
+  appear only on the game over screen.
+
 ### Added
 
 - First playable version: a one-button runner with Deficientezinho in a
   wheelchair, hopping curbs, cones, bins, stairs, shopping carts and parked
   cars, with a double hop from 1000 m.
-- Flying balloons with the things people say, from 450 m, at different
-  heights. A phrase is also shown on each game over.
+- A phrase people say, shown on each game over.
 - Day and night, first at 700 m and then every 300 m.
 - A top 10 with three initials, kept in the browser.
 - A temporary test level that starts at 450 m and records no scores.
