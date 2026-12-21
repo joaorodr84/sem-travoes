@@ -1,0 +1,12 @@
+# local env files
+.env*
+*.key
+*.pem
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+
+# tooling
+node_modules/
+.wrangler/
