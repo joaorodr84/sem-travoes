@@ -76,7 +76,7 @@ const goodInitials = (n) =>
 // CF-Connecting-IP header, which Cloudflare overwrites on every request.
 const LIMITS = { read: [60, 60_000], run: [60, 600_000], post: [20, 600_000], course: [60, 60_000] };
 
-function createApi({ db, secret, now = Date.now }) {
+function createApi({ db, secret, originKey, now = Date.now }) {
   const key = secret || crypto.randomBytes(32);
   const spent = new Map(); // token nonce -> expiry, so a token buys one score
   const hits = new Map(); // `${bucket}:${ip}` -> request times
@@ -137,7 +137,20 @@ function createApi({ db, secret, now = Date.now }) {
       req.on('error', reject);
     });
 
+  // The service also has a public address of its own, where anyone can send any
+  // header. With ORIGIN_KEY set, only the Cloudflare Worker, which has the same
+  // key, gets to the API, so what it says about the player can be believed
+  // (SEMTR-42). Without it (local play) every request is let in.
+  const fromWorker = (req) => {
+    const given = Buffer.from(String(req.headers['x-origin-key'] || ''));
+    const wanted = Buffer.from(originKey);
+    return given.length === wanted.length && crypto.timingSafeEqual(given, wanted);
+  };
+
+  // The Worker sends its own headers: Cloudflare's are not sure to survive the
+  // second hop, from the Worker to this service.
   const clientIp = (req) =>
+    (originKey && req.headers['x-client-ip']) ||
     req.headers['cf-connecting-ip'] ||
     String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
     req.socket.remoteAddress ||
@@ -145,7 +158,7 @@ function createApi({ db, secret, now = Date.now }) {
 
   // Cloudflare's guess from the address. XX is "unknown" and T1 is Tor: no country.
   const country = (req) => {
-    const c = String(req.headers['cf-ipcountry'] || '').toUpperCase();
+    const c = String((originKey && req.headers['x-client-country']) || req.headers['cf-ipcountry'] || '').toUpperCase();
     return /^[A-Z]{2}$/.test(c) && c !== 'XX' ? c : null;
   };
 
@@ -153,6 +166,7 @@ function createApi({ db, secret, now = Date.now }) {
   return async function handle(req, res, path) {
     if (!path.startsWith('/api/')) return false;
     try {
+      if (originKey && !fromWorker(req)) return send(res, 403, { error: 'forbidden' }), true;
       const ip = clientIp(req);
 
       // Needs no database. Today's and this week's keys, and that of the course in

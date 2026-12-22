@@ -7,8 +7,8 @@ const { createApi } = require('./scores');
 
 const PAGE = fs.readFileSync(path.join(__dirname, 'index.html'));
 
-function createServer({ db, secret, now } = {}) {
-  const api = createApi({ db, secret, now });
+function createServer({ db, secret, originKey, now } = {}) {
+  const api = createApi({ db, secret, originKey, now });
   return http.createServer(async (req, res) => {
     const url = req.url.split('?')[0];
     if (await api(req, res, url)) return;
@@ -75,5 +75,8 @@ if (require.main === module) {
   if (!process.env.SCORES_SECRET) {
     console.warn('SCORES_SECRET is not set: the daily and weekly courses change at every restart.');
   }
-  createServer({ db, secret: process.env.SCORES_SECRET }).listen(process.env.PORT || 3000);
+  if (!process.env.ORIGIN_KEY) {
+    console.warn('ORIGIN_KEY is not set: the score API also answers requests that skip the Worker.');
+  }
+  createServer({ db, secret: process.env.SCORES_SECRET, originKey: process.env.ORIGIN_KEY }).listen(process.env.PORT || 3000);
 }

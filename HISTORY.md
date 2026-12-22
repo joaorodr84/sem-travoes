@@ -179,3 +179,7 @@ turn them off.*
   link: the obstacles now come from a key the server makes with its secret, and the
   date stays only as the course's name. A random id in the link was rejected,
   because the browser needs whatever builds the course.
+- SEMTR-42 closed the way around the `jogar` Worker: the service has a public
+  address of its own, where the IP and country headers could be made up and the
+  rate limits dodged. The API now asks for a key that only the Worker has.
+  Hiding the API from players was not possible: their browser has to call it.

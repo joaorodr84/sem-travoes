@@ -95,6 +95,11 @@ git:
 - `SCORES_SECRET`: any long random string, signs the run tokens and makes the
   daily and weekly course keys. Without it, or if it changes, tokens die and the
   day's and week's courses change (without it, at every restart).
+- `ORIGIN_KEY`: the same long random string as the `SEMTR_ORIGIN_KEY` secret of
+  the `jogar` Worker. When set, `/api/` answers 403 to any request without it in
+  `x-origin-key`, and takes the player's address and country from the Worker's
+  `x-client-ip` and `x-client-country`. Set it in the Worker first: a key the
+  Worker does not send stops all scores. Unset, every request is let in.
 
 `db.js` creates the schema and table on start (`IF NOT EXISTS`), so there is
 nothing to run by hand. `seed` is empty for the all-time table and holds the

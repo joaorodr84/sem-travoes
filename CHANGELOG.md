@@ -10,6 +10,8 @@ does now, not how it was built.
 - The daily and weekly courses can no longer be worked out in advance: the server
   gives each one out only once it has started, and a link to a future date is
   ignored. Today's and this week's courses are different from before.
+- Scores and courses can only be reached through jogar.deficientezinho.pt, not
+  through the hosting service's own address.
 - Without a connection, or opened as a file, the daily and weekly courses are
   replaced by a free run, and the game says so.
 
