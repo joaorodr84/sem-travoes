@@ -5,8 +5,12 @@
 // table cannot grow however many scores are posted.
 const SCHEMA = 'sem_travoes';
 const TOP = 10;
+// An IP address is personal data. It is only there to look into a fake score,
+// which shows within days, so it goes after a month and the score stays.
+const IP_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-function openDb(pool) {
+function openDb(pool, now = Date.now) {
   // One submission at a time: the check, insert and prune below are separate
   // statements, and Railway runs a single instance of this service.
   let queue = Promise.resolve();
@@ -38,8 +42,19 @@ function openDb(pool) {
            created_at timestamptz NOT NULL DEFAULT now()
          )`
       );
+      // Added after the first scores were stored (SEMTR-39), so all may be empty.
+      for (const column of ['country text', 'ip text', 'duration_s integer']) {
+        await pool.query(`ALTER TABLE ${SCHEMA}.scores ADD COLUMN IF NOT EXISTS ${column}`);
+      }
       await pool.query(
         `CREATE INDEX IF NOT EXISTS scores_rank ON ${SCHEMA}.scores (score DESC, created_at ASC)`
+      );
+    },
+
+    async purge() {
+      await pool.query(
+        `UPDATE ${SCHEMA}.scores SET ip = NULL WHERE ip IS NOT NULL AND created_at < $1`,
+        [new Date(now() - IP_DAYS * DAY_MS)]
       );
     },
 
@@ -49,7 +64,9 @@ function openDb(pool) {
 
     // Returns the new top 10 and the 1-based rank of this score in it, or
     // rank null when it did not make the table (nothing is stored then).
-    submit(initials, score) {
+    // `about` is what the server knows of the request; shape() leaves it out of
+    // every answer, so it is only visible in the database.
+    submit(initials, score, about = {}) {
       return serial(async () => {
         const before = await ranked(TOP);
         // An equal score does not displace an earlier one, like the local table.
@@ -57,8 +74,9 @@ function openDb(pool) {
           return { board: before.map(shape), rank: null };
         }
         const { rows } = await pool.query(
-          `INSERT INTO ${SCHEMA}.scores (initials, score) VALUES ($1, $2) RETURNING id`,
-          [initials, score]
+          `INSERT INTO ${SCHEMA}.scores (initials, score, country, ip, duration_s)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          [initials, score, about.country || null, about.ip || null, about.seconds ?? null]
         );
         const id = rows[0].id;
         const after = await ranked(TOP + 1);

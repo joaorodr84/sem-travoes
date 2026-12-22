@@ -31,12 +31,12 @@ reused, and never renumbered.
 | SEMTR-36 | Weekly special course | open | |
 | SEMTR-37 | Seasonal theme system | open | |
 | SEMTR-38 | Christmas theme | open | |
-| SEMTR-39 | Store more about each score: country, IP address and run time | open | |
 
 ## Done
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-39 | Store more about each score: country, IP address and run time | done | 2026-12-22 |
 | SEMTR-16 | Add a high contrast mode, with a toggle next to the speaker | done | 2026-12-22 |
 | SEMTR-15 | Put the sound switch on the screen as a speaker icon | done | 2026-12-22 |
 | SEMTR-14 | Remove the landing sound | done | 2026-12-22 |

@@ -5,6 +5,12 @@ does now, not how it was built.
 
 ## [Unreleased]
 
+### Added
+
+- An online high score also keeps the country, the length of the run and, for 30
+  days, the IP address, to help spot cheating. None of it is shown to anyone in
+  the game, and a notice under the game says what is stored.
+
 ## [1.2.0] - 2026-12-22
 
 ### Added

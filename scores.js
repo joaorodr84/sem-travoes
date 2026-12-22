@@ -6,6 +6,7 @@
 // This stops absurd scores, not a patient cheater: someone who waits out the
 // real time can still post a high one.
 const crypto = require('crypto');
+const net = require('net');
 
 // Fastest possible run. In index.html speed starts at 290 px/s (reset), grows
 // 7 px/s every second and stops at 1100 (update); the score is distance / 25.
@@ -105,6 +106,12 @@ function createApi({ db, secret, now = Date.now }) {
     req.socket.remoteAddress ||
     'unknown';
 
+  // Cloudflare's guess from the address. XX is "unknown" and T1 is Tor: no country.
+  const country = (req) => {
+    const c = String(req.headers['cf-ipcountry'] || '').toUpperCase();
+    return /^[A-Z]{2}$/.test(c) && c !== 'XX' ? c : null;
+  };
+
   // Returns true when it answered the request.
   return async function handle(req, res, path) {
     if (!path.startsWith('/api/')) return false;
@@ -147,7 +154,8 @@ function createApi({ db, secret, now = Date.now }) {
         // The set lives in memory: a restart forgets it, which is acceptable
         // for a few seconds of replay inside the two-hour window.
         spent.set(nonce, Number(iat) + TOKEN_TTL_MS);
-        return send(res, 200, await db.submit(n, s)), true;
+        const about = { country: country(req), ip: net.isIP(ip) ? ip : null, seconds: Math.round(age / 1000) };
+        return send(res, 200, await db.submit(n, s, about)), true;
       }
 
       return send(res, 404, { error: 'not found' }), true;

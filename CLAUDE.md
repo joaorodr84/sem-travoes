@@ -80,7 +80,7 @@ locally still needs no server: open `index.html`. To check the server, run
 ## High scores
 
 The shared top 10 lives in Postgres, in the `sem_travoes` schema (table
-`scores`: initials, score, date). Every game on the same Postgres gets its own
+`scores`: initials, score, date, country, IP address, run time in seconds). Every game on the same Postgres gets its own
 schema. The database is one Railway service, `games-db`, in the same Railway
 project as this service and the website. Settings, all in Railway and never in
 git:
@@ -97,7 +97,10 @@ is never written. `scores.js` holds the rules, and its speed numbers (290, +7
 per second, 1100, 25 px per point) are copies of the ones in `index.html`: change
 them together. A score needs a run token (`POST api/run` when the run starts)
 and must be possible in the time since: this stops invented scores, not someone
-who plays or waits out the real time. To remove a score by hand, run
+who plays or waits out the real time. The country is
+Cloudflare's `CF-IPCountry` header and the IP address is personal data: `purge()`
+in `db.js` erases it after 30 days, no API answer or log may contain it, and the
+notice under the game says so. Change the notice with the fields. To remove a score by hand, run
 `DELETE FROM sem_travoes.scores WHERE id = <n>` in Railway's Data tab.
 
 ## Tests

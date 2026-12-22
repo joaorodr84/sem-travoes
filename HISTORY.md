@@ -134,3 +134,14 @@ turn them off.*
   palettes (the game has no colour).
 - Checked with headless Edge screenshots of the start screen in normal and forced
   contrast mode. Not yet checked: play through an obstacle at top speed.
+
+## Era 7: The big backlog
+
+*In plain words: the ideas session of 22 December gets built.*
+
+- SEMTR-39 added the country, the IP address and the run time to each stored
+  score, all taken from the server's side of the request. The address is personal
+  data, so it is erased after 30 days, is never in an API answer and is announced
+  under the game. Rejected: a hash of the address, which cannot be looked up or
+  blocked. Checked with `pg-mem`. Not yet checked: that the `jogar` Worker passes
+  `CF-IPCountry` on.

@@ -24,6 +24,7 @@ canvas{width:min(100%,900px,calc((100vh - 110px)*2.35));aspect-ratio:var(--ar,80
 button{margin-top:10px;font:inherit;color:inherit;background:none;border:2px solid currentColor;border-radius:8px;padding:8px 14px;cursor:pointer}
 div{text-align:center}
 p{margin:16px;text-align:center;opacity:.6}
+#privacy{margin:0 16px;font-size:11px;max-width:70ch}
 :root[data-contrast] p{opacity:1}
 </style>
 </head>
@@ -31,6 +32,7 @@ p{margin:16px;text-align:center;opacity:.6}
 <canvas id="c" aria-label="Jogo de corrida em cadeira de rodas"></canvas>
 <div><button id="lang" type="button">English</button></div>
 <p id="help">Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som</p>
+<p id="privacy"></p>
 <script>
 (function(){
 'use strict';
@@ -162,6 +164,7 @@ function reset(){
 var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
     help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som · C para alto contraste',
+    privacy:'Ao guardar um recorde online, ficam no servidor as iniciais, os pontos, a data, o país, a duração e, durante 30 dias, o endereço IP (para detetar batota).',
     title:'SEM TRAVÕES',start:'CARREGA EM ESPAÇO OU TOCA',paused:'EM PAUSA',over:'F I M   D O   J O G O',
     double:'SALTO DUPLO DISPONÍVEL',doubleHow:'carrega outra vez no ar',
     newHigh:'NOVO RECORDE',pick:'ESCOLHE OUTRAS LETRAS',howType:'escreve, ou toca nas setas',
@@ -169,6 +172,7 @@ var TEXT={
     phrases:['COITADINHO!','ÉS UM EXEMPLO!','PRECISAS DE AJUDA?','QUE GUERREIRO!','FOI ACIDENTE?','MAL EMPREGADO, É TÃO LINDO!']},
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
     help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound · C for high contrast',
+    privacy:'Saving a high score online stores the initials, score, date, country, run time and, for 30 days, the IP address (to spot cheating).',
     title:'NO BRAKES',start:'PRESS SPACE OR TAP',paused:'PAUSED',over:'G A M E   O V E R',
     double:'DOUBLE HOP UNLOCKED',doubleHow:'press again in the air',
     newHigh:'NEW HIGH SCORE',pick:'PICK OTHER LETTERS',howType:'type, or tap the arrows',
@@ -481,6 +485,7 @@ function words(){
   L=TEXT[lang];document.documentElement.lang=L.html;cv.setAttribute('aria-label',L.canvas);
   lb.textContent=L.other;
   document.getElementById('help').textContent=L.help;
+  document.getElementById('privacy').textContent=L.privacy;
 }
 function toggleContrast(){
   setContrast(!contrast);try{localStorage.setItem('wheelrun-contrast',contrast?'1':'0')}catch(e){}

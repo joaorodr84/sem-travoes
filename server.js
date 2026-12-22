@@ -54,6 +54,9 @@ if (require.main === module) {
         () => {
           ready = true;
           console.log('scores table ready');
+          const purge = () => real.purge().catch((err) => console.error('purge:', err.message));
+          purge();
+          setInterval(purge, 6 * 60 * 60 * 1000).unref();
         },
         (err) => {
           console.error('database not ready, retrying in 10 s:', err.message);
@@ -63,8 +66,8 @@ if (require.main === module) {
     start();
     db = {
       top: () => (ready ? real.top() : Promise.reject(Object.assign(new Error('starting'), { status: 503 }))),
-      submit: (n, s) =>
-        ready ? real.submit(n, s) : Promise.reject(Object.assign(new Error('starting'), { status: 503 })),
+      submit: (...args) =>
+        ready ? real.submit(...args) : Promise.reject(Object.assign(new Error('starting'), { status: 503 })),
     };
   } else {
     console.warn('DATABASE_URL is not set: the score API answers 503 and the game keeps local scores.');
