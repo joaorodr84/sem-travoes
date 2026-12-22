@@ -65,8 +65,15 @@ dependencies and no version. Git history is the record.
 
 Railway runs `server.js`, which serves `index.html` and nothing else. The
 service deploys from `main`, so only a release publishes. Address:
-https://sem-travoes.deficientezinho.pt, a CNAME on Cloudflare (DNS only) to the
-target Railway shows under Settings, Networking, Custom Domain. Playing the game
+https://jogar.deficientezinho.pt/sem-travoes. A Cloudflare Worker named `jogar`
+(not in this repo, it serves all the games) owns jogar.deficientezinho.pt and
+forwards each `/<game>` path to that game's Railway service, taking the prefix
+off. Railway cannot split one domain by path, which is why the Worker exists. The
+service therefore uses its generated `*.up.railway.app` domain, not a custom
+domain, and a new game is one more line in the Worker's `GAMES` list. Links in
+the page must stay relative (SEMTR-4's API too: `api/scores`, never
+`/api/scores`), and every `localStorage` key keeps the `wheelrun-` prefix,
+because all the games share one browser origin. Playing the game
 locally still needs no server: open `index.html`. To check the server, run
 `PORT=4123 node server.js` and open `localhost:4123`.
 

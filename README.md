@@ -5,7 +5,7 @@ faster. A one-button endless runner in the style of Chrome's offline dinosaur
 game.
 
 **Play:** open `index.html` in a browser. No install, no build step. Online:
-https://sem-travoes.deficientezinho.pt
+https://jogar.deficientezinho.pt/sem-travoes
 
 ## Controls
 

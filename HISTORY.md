@@ -43,3 +43,6 @@ on Railway.*
 - Not yet done: creating the Railway service, the custom domain
   `sem-travoes.deficientezinho.pt` and its Cloudflare CNAME, which the owner
   does by hand.
+- The address became https://jogar.deficientezinho.pt/sem-travoes, served
+  through a Cloudflare Worker named `jogar` that forwards each `/<game>` path to
+  that game's Railway service.

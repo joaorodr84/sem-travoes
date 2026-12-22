@@ -29,6 +29,5 @@ Open work is listed in [TODO.md](TODO.md).
 - A phrase people say, shown on each game over.
 - Day and night, first at 700 m and then every 300 m.
 - A top 10 with three initials, kept in the browser.
-- The game gets an online address, sem-travoes.deficientezinho.pt, served by a
-  small Node server meant to run on Railway. The service and the domain are not
-  set up yet, so the address does not work for now.
+- The game is online at jogar.deficientezinho.pt/sem-travoes, served by a
+  small Node server on Railway.
