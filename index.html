@@ -14,12 +14,17 @@
 @media (prefers-color-scheme:dark){:root{--bg:#202124;--ink:#d6d6d6;--soft:#666666}}
 :root[data-theme="light"]{--bg:#f7f7f7;--ink:#535353;--soft:#b4b4b4}
 :root[data-theme="dark"]{--bg:#202124;--ink:#d6d6d6;--soft:#666666}
+/* High contrast: pure black on white (white on black in the dark theme). --soft, which draws the
+   clouds and ground specks, goes from about 2:1 to 7:1 so a low-vision player can see them. */
+:root[data-contrast]{--bg:#ffffff;--ink:#000000;--soft:#595959}
+@media (prefers-color-scheme:dark){:root[data-contrast]{--bg:#000000;--ink:#ffffff;--soft:#b3b3b3}}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,Consolas,monospace}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 canvas{width:min(100%,900px,calc((100vh - 110px)*2.35));aspect-ratio:var(--ar,800/340);display:block}
 button{margin-top:10px;font:inherit;color:inherit;background:none;border:2px solid currentColor;border-radius:8px;padding:8px 14px;cursor:pointer}
 div{text-align:center}
 p{margin:16px;text-align:center;opacity:.6}
+:root[data-contrast] p{opacity:1}
 </style>
 </head>
 <body>
@@ -156,14 +161,14 @@ function reset(){
    people say, shown on the game over screen where there is time to read it; same order in both */
 var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
-    help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som',
+    help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som · C para alto contraste',
     title:'SEM TRAVÕES',start:'CARREGA EM ESPAÇO OU TOCA',paused:'EM PAUSA',over:'F I M   D O   J O G O',
     double:'SALTO DUPLO DISPONÍVEL',doubleHow:'carrega outra vez no ar',
     newHigh:'NOVO RECORDE',pick:'ESCOLHE OUTRAS LETRAS',howType:'escreve, ou toca nas setas',
     table:'RECORDES',yours:'A TUA PONTUAÇÃO',play:'ESPAÇO OU TOQUE PARA JOGAR OUTRA VEZ',
     phrases:['COITADINHO!','ÉS UM EXEMPLO!','PRECISAS DE AJUDA?','QUE GUERREIRO!','FOI ACIDENTE?','MAL EMPREGADO, É TÃO LINDO!']},
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
-    help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound',
+    help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound · C for high contrast',
     title:'NO BRAKES',start:'PRESS SPACE OR TAP',paused:'PAUSED',over:'G A M E   O V E R',
     double:'DOUBLE HOP UNLOCKED',doubleHow:'press again in the air',
     newHigh:'NEW HIGH SCORE',pick:'PICK OTHER LETTERS',howType:'type, or tap the arrows',
@@ -272,11 +277,21 @@ function update(dt){
 
 /* ---- drawing ---- */
 var ink,soft,bg;
+/* High contrast: set by the contrast icon or C, saved under wheelrun-contrast. With nothing saved
+   it follows the system setting (prefers-contrast: more). Lines are drawn 1.5 times thicker. */
+var contrast=false,bold=1;
+try{var sc=localStorage.getItem('wheelrun-contrast');contrast=sc===null?matchMedia('(prefers-contrast: more)').matches:sc==='1'}catch(e){}
+function setContrast(on){
+  contrast=on;bold=on?1.5:1;
+  if(on)document.documentElement.setAttribute('data-contrast','');else document.documentElement.removeAttribute('data-contrast');
+}
+setContrast(contrast);
 function colors(){
   var cs=getComputedStyle(document.documentElement);
   var day=['--bg','--ink','--soft'].map(function(n){return parseInt(cs.getPropertyValue(n).trim().slice(1),16)});
   var dark=(day[0]&255)<128;
-  var other=dark?[0xf7f7f7,0x535353,0xb4b4b4]:[0x202124,0xd6d6d6,0x666666];
+  var other=contrast?(dark?[0xffffff,0x000000,0x595959]:[0x000000,0xffffff,0xb3b3b3])
+    :(dark?[0xf7f7f7,0x535353,0xb4b4b4]:[0x202124,0xd6d6d6,0x666666]);
   var c=day.map(function(v,i){return 'rgb('+[16,8,0].map(function(sh){var x=v>>sh&255,z=other[i]>>sh&255;return Math.round(x+(z-x)*night)}).join(',')+')'});
   bg=c[0];ink=c[1];soft=c[2];
   document.body.style.background=bg;document.body.style.color=ink;
@@ -284,7 +299,7 @@ function colors(){
 function path(pts,w,c,fill){
   g.beginPath();g.moveTo(pts[0],pts[1]);
   for(var i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);
-  if(fill){g.closePath();g.fillStyle=c||ink;g.fill()}else{g.lineWidth=w||3;g.strokeStyle=c||ink;g.stroke()}
+  if(fill){g.closePath();g.fillStyle=c||ink;g.fill()}else{g.lineWidth=(w||3)*bold;g.strokeStyle=c||ink;g.stroke()}
 }
 function circle(x,yy,r,fill,c){g.beginPath();g.arc(x,yy,r,0,TAU);if(fill){g.fillStyle=c||ink;g.fill()}else{g.strokeStyle=c||ink;g.stroke()}}
 
@@ -292,7 +307,7 @@ function wheel(x,yy,r,a){
   g.save();g.translate(x,yy);g.rotate(a);
   g.fillStyle=ink;g.beginPath();g.arc(0,0,r,0,TAU);g.fill();
   // design: two circles, plus one small dot so the spin still shows
-  g.strokeStyle=bg;g.lineWidth=r>10?1.6:0.9;
+  g.strokeStyle=bg;g.lineWidth=(r>10?1.6:0.9)*bold;
   g.beginPath();g.arc(0,0,r*0.66,0,TAU);g.stroke();
   circle(0,0,r*0.24,true,bg);
   circle(r*0.45,0,r*0.09,true,bg);
@@ -309,7 +324,7 @@ function hero(){
   var moving=state==='run',a=-1+0.55*Math.sin(rot*0.8);
   var hx=moving?-6+15*Math.cos(a):11,hy=moving?-17+15*Math.sin(a):-47;
   path([-8,-55,-1,-45,hx,hy],4);circle(hx,hy,4,true);  // pushing arm
-  circle(-3,-72,13,true,bg);g.lineWidth=2.4;circle(-3,-72,13,false);
+  circle(-3,-72,13,true,bg);g.lineWidth=(2.4)*bold;circle(-3,-72,13,false);
   [-165,-135,-105,-75,-45,-15].forEach(function(d,i){
     var r=d*Math.PI/180,r2=21+(i%2)*4;
     path([-3+Math.cos(r)*12,-72+Math.sin(r)*12,-3+Math.cos(r)*r2,-72+Math.sin(r)*r2],2);
@@ -318,7 +333,7 @@ function hero(){
     [-3,4].forEach(function(e){path([e-2.5,-77.5,e+2.5,-72.5],2);path([e+2.5,-77.5,e-2.5,-72.5],2)});circle(2,-65,3,true);
   }else{
     circle(-3,-75,2.2,true);circle(4,-75,2.2,true);
-    g.strokeStyle=ink;g.lineWidth=2;g.beginPath();g.arc(-2,-70,6.5,0.35,1.45);g.stroke();
+    g.strokeStyle=ink;g.lineWidth=(2)*bold;g.beginPath();g.arc(-2,-70,6.5,0.35,1.45);g.stroke();
   }
   g.restore();
 }
@@ -362,7 +377,7 @@ function obstacle(o){
     [42,158].forEach(function(w){var cx=x+w*f;circle(cx,GY-13,17,true,bg);circle(cx,GY-13,13,true);circle(cx,GY-13,4,true,bg)});
   }
   else{
-    path([x+4,GY-34,x+38,GY-34,x+33,GY-14,x+10,GY-14],3);g.lineWidth=3;
+    path([x+4,GY-34,x+38,GY-34,x+33,GY-14,x+10,GY-14],3);g.lineWidth=(3)*bold;
     path([x+38,GY-34,x+42,GY-40,x+46,GY-40],3);
     for(var i=14;i<34;i+=7)path([x+i,GY-33,x+i,GY-15],1.5);
     path([x+12,GY-14,x+10,GY-8,x+36,GY-8],2);
@@ -380,7 +395,7 @@ function drawEntry(){
     path([x-22,170,x+22,170],i===cur?5:2,i===cur?ink:soft);
     path([x-13,188,x,202,x+13,188],0,ink,true);
   });
-  g.lineWidth=2.5;g.strokeStyle=ink;g.strokeRect(W/2-50,238,100,34);label('OK',W/2,261,18);
+  g.lineWidth=(2.5)*bold;g.strokeStyle=ink;g.strokeRect(W/2-50,238,100,34);label('OK',W/2,261,18);
   if(warn>clock)label(L.pick,W/2,226,12);
   else label(L.howType,W/2,226,11);
 }
@@ -399,22 +414,29 @@ function drawTable(){
 /* The sound switch: a speaker in the top left corner, drawn with the game and not an HTML button
    so that it is on the screen where the player is looking. SPK is the area that reacts to a tap,
    40 px high so a thumb can hit it; the icon itself is 30 x 20. */
-var SPK={x:8,y:4,w:56,h:40};
+var SPK={x:8,y:4,w:56,h:40},CON={x:68,y:4,w:48,h:40};
 function speaker(){
   var x=SPK.x+8,yy=SPK.y+10;
   path([x,yy+7,x+6,yy+7,x+14,yy,x+14,yy+20,x+6,yy+13,x,yy+13],1,ink,true);
-  g.strokeStyle=ink;g.lineWidth=2;
+  g.strokeStyle=ink;g.lineWidth=(2)*bold;
   if(muted){path([x+19,yy+6,x+29,yy+14],2);path([x+29,yy+6,x+19,yy+14],2)}
   else{[6,11].forEach(function(r){g.beginPath();g.arc(x+14,yy+10,r,-0.85,0.85);g.stroke()})}
+}
+/* The contrast switch, right of the speaker: a circle with its left half filled. */
+function contrastIcon(){
+  var cx=CON.x+22,cy=CON.y+20;
+  g.strokeStyle=ink;g.fillStyle=ink;g.lineWidth=2*bold;
+  g.beginPath();g.arc(cx,cy,10,0,TAU);g.stroke();
+  g.beginPath();g.arc(cx,cy,10,Math.PI/2,Math.PI*1.5);g.closePath();g.fill();
 }
 function draw(){
   colors();
   g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,W,H);
   g.lineCap='round';
-  speaker();
+  speaker();contrastIcon();
   if(state==='enter'||state==='table'){g.translate(0,25);return state==='enter'?drawEntry():drawTable()}
   clouds.forEach(function(c){
-    g.strokeStyle=soft;g.lineWidth=1.5;g.beginPath();
+    g.strokeStyle=soft;g.lineWidth=(1.5)*bold;g.beginPath();
     g.arc(c.x,c.y,9,Math.PI*0.5,Math.PI*1.5);g.arc(c.x+14,c.y-8,12,Math.PI,Math.PI*1.9);g.arc(c.x+30,c.y,9,Math.PI*1.4,Math.PI*0.5);g.closePath();g.stroke();
   });
   path([0,GY+1,W,GY+1],1.5);
@@ -425,7 +447,7 @@ function draw(){
   label((hi?'HI '+pad(hi)+' m   ':'')+pad(score())+' m',W-14,24,15,'right');
   // part of the top bar, on its own row so it never meets the score on a narrow screen; 100 m is about 4 s
   if((state==='run'||state==='paused')&&score()>=1000&&score()<1100){
-    g.fillStyle=bg;g.strokeStyle=ink;g.lineWidth=2;g.beginPath();g.rect(W/2-112,36,224,40);g.fill();g.stroke();
+    g.fillStyle=bg;g.strokeStyle=ink;g.lineWidth=(2)*bold;g.beginPath();g.rect(W/2-112,36,224,40);g.fill();g.stroke();
     label(L.double,W/2,54,14);label(L.doubleHow,W/2,69,11);
   }
   if(state==='ready'){label(L.title,W/2,128,30);label(L.start,W/2,166,12)}
@@ -450,6 +472,7 @@ addEventListener('keydown',function(e){
   }
   if(['Space','Numpad0','ArrowUp','Enter','NumpadEnter'].indexOf(e.code)>=0){e.preventDefault();if(!e.repeat)press()}
   if(e.code==='KeyM'&&!e.repeat)setMuted(!muted);
+  if(e.code==='KeyC'&&!e.repeat)toggleContrast();
   if(e.code==='KeyP'){if(state==='run')state='paused';else if(state==='paused')state='run'}
 });
 addEventListener('keyup',release);
@@ -458,6 +481,9 @@ function words(){
   L=TEXT[lang];document.documentElement.lang=L.html;cv.setAttribute('aria-label',L.canvas);
   lb.textContent=L.other;
   document.getElementById('help').textContent=L.help;
+}
+function toggleContrast(){
+  setContrast(!contrast);try{localStorage.setItem('wheelrun-contrast',contrast?'1':'0')}catch(e){}
 }
 function setMuted(m){
   muted=m;try{localStorage.setItem('wheelrun-muted',m?'1':'0')}catch(e){}
@@ -474,6 +500,7 @@ addEventListener('pointerdown',function(e){
   var r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,py=(e.clientY-r.top)/r.height*H;
   // the speaker sits on the canvas, so it is tested here; a tap on it must not also hop
   if(px>=SPK.x&&px<SPK.x+SPK.w&&py>=SPK.y&&py<SPK.y+SPK.h){audio();setMuted(!muted);return}
+  if(px>=CON.x&&px<CON.x+CON.w&&py>=CON.y&&py<CON.y+CON.h){toggleContrast();return}
   if(state==='enter'){tapEntry(px,py-25);return}
   press();
 });

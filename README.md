@@ -22,12 +22,19 @@ favicon has to be pasted there too.
 | Same again in mid-air | Second hop, from 1000 m |
 | `P` | Pause |
 | `M` | Sound on or off (also the speaker in the top left corner: click or tap it) |
+| `C` | High contrast on or off (also the half-filled circle next to the speaker) |
 
 On the initials screen: type, or use the arrows (or tap the triangles), then
 `Enter` or **OK**.
 
 Online, the top 10 is shared by everyone. Offline, or opened as a file, the game
 keeps a top 10 in the browser instead.
+
+## High contrast
+
+Pure black on white (white on black if the system is dark), with the faint clouds
+and ground specks made much easier to see and every line drawn thicker. It starts
+on if the system asks for more contrast, and the choice is remembered.
 
 ## Sound
 

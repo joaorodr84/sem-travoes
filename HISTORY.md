@@ -118,3 +118,19 @@ turn them off.*
   when muted, drawn in the game's ink so it follows night mode). A tap on its
   56 x 40 px area only toggles the sound, in every state; `M` still works. Checked
   with the same headless harness; the look and position are not yet judged by eye.
+
+## Era 6: Seeing the game
+
+*In plain words: a high contrast mode for players with low vision.*
+
+- The `--soft` colour (clouds, ground specks) was only about 2:1 against the
+  background, hard to see with low vision.
+- The new mode is pure black on white (white on black in the dark theme), with
+  `--soft` at 7:1, every line 1.5x thicker and the help text at full opacity.
+- The toggle is a half-filled circle icon on the canvas, right of the speaker,
+  and the `C` key; it is saved under `wheelrun-contrast`, and with nothing saved
+  it follows `prefers-contrast: more`.
+- Rejected: a settings button (there are only two toggles) and colour-blind
+  palettes (the game has no colour).
+- Checked with headless Edge screenshots of the start screen in normal and forced
+  contrast mode. Not yet checked: play through an obstacle at top speed.

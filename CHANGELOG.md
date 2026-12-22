@@ -20,6 +20,12 @@ does now, not how it was built.
   - typing initials (a tick for each letter, a step when the cursor moves),
     saving them, and a buzz when they are refused;
   - a fanfare for getting into the top 10.
+- The game has a high contrast mode: pure black on white (white on black in the
+  dark theme), the faint clouds and ground specks become much clearer, every
+  line is 1.5 times thicker and the help text is at full opacity. The
+  half-filled circle on the screen, to the right of the speaker, or the C key
+  switches it on and off, and the choice is remembered. With nothing saved, the
+  game follows the device's "more contrast" setting.
 
 ### Changed
 
