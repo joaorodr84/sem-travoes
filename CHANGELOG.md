@@ -5,6 +5,8 @@ does now, not how it was built.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
 ### Changed
 
 - The daily and weekly courses can no longer be worked out in advance: the server
