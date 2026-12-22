@@ -65,7 +65,7 @@ if (require.main === module) {
       );
     start();
     db = {
-      top: () => (ready ? real.top() : Promise.reject(Object.assign(new Error('starting'), { status: 503 }))),
+      top: (seed) => (ready ? real.top(seed) : Promise.reject(Object.assign(new Error('starting'), { status: 503 }))),
       submit: (...args) =>
         ready ? real.submit(...args) : Promise.reject(Object.assign(new Error('starting'), { status: 503 })),
     };

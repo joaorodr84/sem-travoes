@@ -21,79 +21,6 @@ control), cross-promote our own games.
   and sphinx are candidates, not confirmed).
 - Not in scope: a shared `games.json`; revisit if the list grows past a few games.
 
-## [P2] SEMTR-19: Daily course
-
-Everybody gets the same course on the same day.
-
-- Seed = the date in Portugal (`Europe/Lisbon`), as `YYYY-MM-DD`: the day turns
-  at midnight where most players live. The client uses its own clock; the server
-  (SEMTR-21) is the judge of which day it is.
-- Start screen: a way to choose between "Daily" and "Free run" (keyboard and
-  touch, PT/EN, fits the high contrast mode). Decide which one is the default.
-- The game-over screen says which course it was.
-- Local best per seed: `wheelrun-best-<seed>`. Old seeds are pruned (keep the
-  last 7 days) so `localStorage` does not grow forever.
-- Needs SEMTR-18.
-
-## [P2] SEMTR-20: Seed in the URL
-
-So a course can be sent to someone: `.../sem-travoes?seed=abc`.
-
-- `?seed=<text>` starts that course (a "challenge"). `?seed=2026-12-22` is just
-  that day's course. Without it, the normal start screen.
-- A seed from the URL never posts to the daily board; only today's daily does
-  (SEMTR-21). Arbitrary seeds get no shared table: it would be one table per
-  anything anyone types. The score is compared in the share text (SEMTR-23).
-- Sanitize it: at most 32 characters, letters, digits and `-`, anything else is
-  dropped. It is only ever hashed, never put into the page as HTML.
-- Links in the page stay relative. Check that the Cloudflare Worker keeps the
-  query string when it forwards and strips `/sem-travoes`; if not, the Worker
-  (not in this repo) needs a fix first. Check in production, not only locally.
-- Needs SEMTR-18; works better with SEMTR-19.
-
-## [P2] SEMTR-21: Daily top 10 in the database
-
-- `db.js`: add a `seed` column to `sem_travoes.scores`
-  (`ADD COLUMN IF NOT EXISTS`, `NULL` for the existing all-time table), and keep
-  the top 10 per seed, not one global top 10.
-- `POST api/run` takes the seed and puts it in the signed token; `POST api/scores`
-  takes the seed from the token, never from the body. A daily score is accepted
-  only if the seed is today's date in `Europe/Lisbon` on the server. Yesterday's
-  course stays playable but no longer scores.
-- `GET api/scores?seed=` for the daily table. Any other seed answers with the
-  all-time table, so nobody can fill the table with seeds.
-- Old daily rows are deleted after some days; only the top 10 of each day is
-  stored anyway (see "High scores" in `CLAUDE.md`, which must be updated).
-- Same plausibility rules as now (`scores.js`).
-- Check with `pg-mem`, as in SEMTR-4: the `CHECK` constraint, a stale seed, a
-  token for another seed, rows pruned.
-- Needs SEMTR-19.
-
-## [P2] SEMTR-22: Show the daily top 10
-
-- On the game-over/table screen, a way to switch between the daily table and the
-  all-time one; the daily one shows the date and the time left until the next
-  course.
-- The initials flow (`enter` state) saves into whichever table the run belongs to.
-  A free run or a URL seed goes to the all-time table, as today.
-- Falls back to the local table when the API is down, as today.
-- PT/EN texts, high contrast, touch.
-- Needs SEMTR-21.
-
-## [P2] SEMTR-23: Share button
-
-- A button on the game-over screen that shares the result:
-  "Fiz 1234 pontos em Sem Travões. Consegues bater-me?" (PT/EN) plus the link.
-- Use the Web Share API where it exists (phones), else copy to the clipboard and
-  say so on screen ("Copiado!"). The sound and the contrast toggles are drawn
-  on the canvas; this one can be too, for consistency, or a real `<button>` for
-  accessibility: decide when building.
-- The link carries the seed of the run (SEMTR-20), so the friend plays the same
-  course, daily or not. Every run has a seed since SEMTR-18, so the button works
-  after any run.
-- No tracking, no third-party script: it is the browser's own share sheet.
-- Needs SEMTR-20 for the seed. Without it the link is just the game's address.
-
 ## [P2] SEMTR-24: Check the touch controls and the pause
 
 A testing task first, with fixes where it finds gaps. Do it on a real phone and
@@ -223,19 +150,6 @@ Unlockable looks for the chair, saved locally, unlocked at score milestones.
 - Announce an unlock on the game-over screen (a sound from the engine, a line in
   `TEXT`), like the double hop.
 
-## [P3] SEMTR-33: Daily streak
-
-Days in a row on which you played the daily course.
-
-- Count a day when a daily run is finished (not just opened), by the Lisbon date
-  that SEMTR-19 uses. Same day twice counts once. A missed day sets it back to 1.
-- Local only, `wheelrun-streak`: the current streak and the longest.
-- Shown on the start screen next to the daily choice, PT/EN. Keep the wording
-  kind: a broken streak must not scold.
-- Watch the time zone edge: the day changes at midnight in Lisbon whatever the
-  device's own zone, and the clock changing (summer time) must not drop a day.
-- Needs SEMTR-19.
-
 ## [P3] SEMTR-34: Visual cues for the sounds
 
 For players who cannot hear, or play with the sound off (people play at work).
@@ -264,20 +178,3 @@ For players who cannot hear, or play with the sound off (people play at work).
 - Test on at least one real controller (a standard mapping), and write what was
   and was not tested in the commit body.
 - Better after SEMTR-24, which adds a real pause control.
-
-## [P4] SEMTR-36: Weekly special course
-
-A weekly seed with a twist: night all the time, only pigeons, and so on.
-
-- The seed is the ISO week in Lisbon (`2026-W52`) plus a modifier chosen from a
-  short list in a fixed order (so everyone gets the same one without a server).
-- **A modifier may change the course, not the rate of points.** The server only
-  knows the speed numbers and the score per distance (`scores.js`); a modifier
-  that speeds the game up or changes the scoring would make real scores look
-  impossible. Pool changes (only pigeons, no car) and a fixed night are fine.
-- Every modifier must leave every obstacle passable at the speed where it first
-  appears and at 1100 (see "Tests" in `CLAUDE.md`). Pigeons start at score 450,
-  so "only pigeons" from the first second has to be checked at speed 290.
-- Its own top 10 per week, like the daily one (SEMTR-21): the server accepts a
-  weekly score only in its own week.
-- Needs SEMTR-18, SEMTR-19, SEMTR-21 and SEMTR-22.

@@ -1,5 +1,6 @@
 'use strict';
-// The score API: GET /api/scores, POST /api/run, POST /api/scores. Nothing the
+// The score API: GET /api/scores (all time) and /api/scores/<seed> (today's or this
+// week's course), POST /api/run, POST /api/scores. Nothing the
 // browser sends can be trusted, because the game runs on the player's machine,
 // so a score is only accepted with a run token from the server and only if the
 // distance is physically possible in the time since that token was issued.
@@ -28,6 +29,22 @@ function maxScore(seconds) {
 
 // 2% plus 10 points of slack covers rounding and the round trip, nothing more.
 const plausible = (score, seconds) => score <= Math.ceil(maxScore(seconds) * 1.02) + 10;
+
+// The daily course is named after the day in Portugal and the weekly one after its
+// ISO week, exactly as index.html names them. The server's clock decides which are
+// open. A run that crosses midnight still counts if posted soon after.
+const GRACE_MS = 15 * 60 * 1000;
+const lisbon = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+function courses(t) {
+  const p = Object.fromEntries(lisbon.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  const thursday = new Date(Date.UTC(+p.year, p.month - 1, +p.day)); // it decides the year of an ISO week
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
+  const year = thursday.getUTCFullYear();
+  const week = Math.ceil(((thursday - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+  return [`${p.year}-${p.month}-${p.day}`, `${year}-W${String(week).padStart(2, '0')}`];
+}
 
 const TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // longer than anyone plays one run
 
@@ -119,17 +136,25 @@ function createApi({ db, secret, now = Date.now }) {
       if (!db) return send(res, 503, { error: 'no database' }), true;
       const ip = clientIp(req);
 
-      if (path === '/api/scores' && req.method === 'GET') {
+      const course = /^\/api\/scores(?:\/([\w-]{1,32}))?$/.exec(path);
+      if (course && req.method === 'GET') {
         if (limited('read', ip)) return send(res, 429, { error: 'slow down' }), true;
-        return send(res, 200, { board: await db.top() }), true;
+        // In the path, not a query string: the Worker in front of this service was
+        // seen dropping query strings on its redirect. Any other seed gets the
+        // all-time table, and the answer says which one it is.
+        const seed = courses(now()).includes(course[1]) ? course[1] : null;
+        return send(res, 200, { seed, board: await db.top(seed) }), true;
       }
 
       if (path === '/api/run' && req.method === 'POST') {
         if (limited('run', ip)) return send(res, 429, { error: 'slow down' }), true;
+        const { seed = '' } = await readJson(req);
         const iat = now();
+        // a course that is not open (the player's clock is off) gets no token
+        if (seed && !courses(iat).includes(seed)) return send(res, 200, { token: null, seed: null }), true;
         const nonce = crypto.randomBytes(9).toString('base64url');
-        const body = `${iat}.${nonce}`;
-        return send(res, 200, { token: `${body}.${sign(body)}` }), true;
+        const body = `${iat}.${nonce}.${seed}`;
+        return send(res, 200, { token: `${body}.${sign(body)}`, seed: seed || null }), true;
       }
 
       if (path === '/api/scores' && req.method === 'POST') {
@@ -139,9 +164,9 @@ function createApi({ db, secret, now = Date.now }) {
         if (!Number.isInteger(s) || s < 1 || s > 1_000_000) {
           return send(res, 422, { error: 'score' }), true;
         }
-        const [iat, nonce, sig] = String(token).split('.');
+        const [iat, nonce, seed, sig] = String(token).split('.');
         const given = Buffer.from(String(sig));
-        const wanted = Buffer.from(sign(`${iat}.${nonce}`));
+        const wanted = Buffer.from(sign(`${iat}.${nonce}.${seed}`));
         if (given.length !== wanted.length || !crypto.timingSafeEqual(given, wanted)) {
           return send(res, 403, { error: 'token' }), true;
         }
@@ -149,12 +174,15 @@ function createApi({ db, secret, now = Date.now }) {
         if (!(age >= 0) || age > TOKEN_TTL_MS || spent.has(nonce)) {
           return send(res, 403, { error: 'token' }), true;
         }
+        if (seed && !courses(now()).includes(seed) && !courses(now() - GRACE_MS).includes(seed)) {
+          return send(res, 403, { error: 'course closed' }), true;
+        }
         if (!plausible(s, age / 1000)) return send(res, 422, { error: 'score' }), true;
         // Spent only now, so a refused try (say blocked initials) can be corrected.
         // The set lives in memory: a restart forgets it, which is acceptable
         // for a few seconds of replay inside the two-hour window.
         spent.set(nonce, Number(iat) + TOKEN_TTL_MS);
-        const about = { country: country(req), ip: net.isIP(ip) ? ip : null, seconds: Math.round(age / 1000) };
+        const about = { seed, country: country(req), ip: net.isIP(ip) ? ip : null, seconds: Math.round(age / 1000) };
         return send(res, 200, await db.submit(n, s, about)), true;
       }
 
@@ -167,4 +195,4 @@ function createApi({ db, secret, now = Date.now }) {
   };
 }
 
-module.exports = { createApi, maxScore, plausible, goodInitials };
+module.exports = { createApi, courses, maxScore, plausible, goodInitials };

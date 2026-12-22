@@ -1,13 +1,15 @@
 'use strict';
 // The only file that knows SQL. The game owns the `sem_travoes` schema: other
 // games on the same Postgres get their own schema, so a later per-game role
-// can be limited to it. Only the top 10 is ever stored (see submit), so the
-// table cannot grow however many scores are posted.
+// can be limited to it. Only the top 10 is ever stored (see submit), for
+// all time and for each daily or weekly course, and purge() drops old courses, so
+// the table cannot grow however many scores are posted.
 const SCHEMA = 'sem_travoes';
 const TOP = 10;
 // An IP address is personal data. It is only there to look into a fake score,
 // which shows within days, so it goes after a month and the score stays.
 const IP_DAYS = 30;
+const COURSE_DAYS = 14; // a daily or weekly table nobody can open any more
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function openDb(pool, now = Date.now) {
@@ -20,10 +22,13 @@ function openDb(pool, now = Date.now) {
     return run;
   };
 
-  const ranked = async (limit) => {
+  // seed null is the all-time table; a daily or weekly course has its own.
+  const ranked = async (limit, seed) => {
     const { rows } = await pool.query(
       `SELECT id, initials, score, created_at FROM ${SCHEMA}.scores
-       ORDER BY score DESC, created_at ASC, id ASC LIMIT ${limit}`
+       WHERE ${seed ? 'seed = $1' : 'seed IS NULL'}
+       ORDER BY score DESC, created_at ASC, id ASC LIMIT ${limit}`,
+      seed ? [seed] : []
     );
     return rows;
   };
@@ -42,8 +47,8 @@ function openDb(pool, now = Date.now) {
            created_at timestamptz NOT NULL DEFAULT now()
          )`
       );
-      // Added after the first scores were stored (SEMTR-39), so all may be empty.
-      for (const column of ['country text', 'ip text', 'duration_s integer']) {
+      // Added after the first scores were stored (SEMTR-39, SEMTR-21), so all may be empty.
+      for (const column of ['seed text', 'country text', 'ip text', 'duration_s integer']) {
         await pool.query(`ALTER TABLE ${SCHEMA}.scores ADD COLUMN IF NOT EXISTS ${column}`);
       }
       await pool.query(
@@ -56,30 +61,34 @@ function openDb(pool, now = Date.now) {
         `UPDATE ${SCHEMA}.scores SET ip = NULL WHERE ip IS NOT NULL AND created_at < $1`,
         [new Date(now() - IP_DAYS * DAY_MS)]
       );
+      await pool.query(`DELETE FROM ${SCHEMA}.scores WHERE seed IS NOT NULL AND created_at < $1`, [
+        new Date(now() - COURSE_DAYS * DAY_MS),
+      ]);
     },
 
-    async top() {
-      return (await ranked(TOP)).map(shape);
+    async top(seed = null) {
+      return (await ranked(TOP, seed)).map(shape);
     },
 
-    // Returns the new top 10 and the 1-based rank of this score in it, or
+    // Returns the new top 10 of the score's course (about.seed, or all time) and the 1-based rank of this score in it, or
     // rank null when it did not make the table (nothing is stored then).
     // `about` is what the server knows of the request; shape() leaves it out of
     // every answer, so it is only visible in the database.
     submit(initials, score, about = {}) {
+      const seed = about.seed || null;
       return serial(async () => {
-        const before = await ranked(TOP);
+        const before = await ranked(TOP, seed);
         // An equal score does not displace an earlier one, like the local table.
         if (before.length >= TOP && score <= before[TOP - 1].score) {
           return { board: before.map(shape), rank: null };
         }
         const { rows } = await pool.query(
-          `INSERT INTO ${SCHEMA}.scores (initials, score, country, ip, duration_s)
-           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-          [initials, score, about.country || null, about.ip || null, about.seconds ?? null]
+          `INSERT INTO ${SCHEMA}.scores (initials, score, seed, country, ip, duration_s)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [initials, score, seed, about.country || null, about.ip || null, about.seconds ?? null]
         );
         const id = rows[0].id;
-        const after = await ranked(TOP + 1);
+        const after = await ranked(TOP + 1, seed);
         if (after.length > TOP) {
           await pool.query(`DELETE FROM ${SCHEMA}.scores WHERE id = $1`, [after[TOP].id]);
           after.length = TOP;

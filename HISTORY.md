@@ -153,3 +153,10 @@ turn them off.*
   December to 6 January, Lisbon time). Cosmetic only. A search over press times
   found a way through every obstacle at the speed it first appears, at 290 and at
   1100; the tightest is the middle pigeon at 290, with 160 ms to press.
+- SEMTR-19 to SEMTR-23, SEMTR-33 and SEMTR-36 gave the seed its uses: the daily
+  and weekly courses, their own top 10 on the server, links to a course, the
+  share button and the streak. The server's clock decides which course is open,
+  with 15 minutes after midnight for a run that crosses it. The seed goes in the
+  path of the API and not in a query string, because the live Worker was seen
+  dropping the query when it redirects to add the final slash. Checked with
+  `pg-mem` and by playing in headless Chrome against a stubbed API.

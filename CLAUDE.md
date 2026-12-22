@@ -70,7 +70,8 @@ https://jogar.deficientezinho.pt/sem-travoes. A Cloudflare Worker named `jogar`
 forwards each `/<game>` path to that game's Railway service, taking the prefix
 off. Railway cannot split one domain by path, which is why the Worker exists. The
 service therefore uses its generated `*.up.railway.app` domain, not a custom
-domain, and a new game is one more line in the Worker's `GAMES` list. Links in
+domain, and a new game is one more line in the Worker's `GAMES` list. The Worker redirects `/sem-travoes` to `/sem-travoes/` and drops the query
+string, so a link with `?seed=` needs the final slash. Links in
 the page must stay relative (the API too: `api/scores`, never `/api/scores`),
 and every `localStorage` key keeps the `wheelrun-` prefix,
 because all the games share one browser origin. Playing the game
@@ -80,7 +81,8 @@ locally still needs no server: open `index.html`. To check the server, run
 ## High scores
 
 The shared top 10 lives in Postgres, in the `sem_travoes` schema (table
-`scores`: initials, score, date, country, IP address, run time in seconds). Every game on the same Postgres gets its own
+`scores`: initials, score, date, seed, country,
+IP address, run time in seconds). Every game on the same Postgres gets its own
 schema. The database is one Railway service, `games-db`, in the same Railway
 project as this service and the website. Settings, all in Railway and never in
 git:
@@ -92,7 +94,11 @@ git:
   in progress.
 
 `db.js` creates the schema and table on start (`IF NOT EXISTS`), so there is
-nothing to run by hand. Only the top 10 is stored: a score that does not make it
+nothing to run by hand. `seed` is empty for the all-time table and holds the
+course for a daily (`2026-12-22`) or weekly (`2026-W52`) score; those are deleted
+after 14 days. The server names the courses exactly as `index.html` does
+(`courses()` in `scores.js`, `dates()` in the page): change them together. Only the
+top 10 of each table is stored: a score that does not make it
 is never written. `scores.js` holds the rules, and its speed numbers (290, +7
 per second, 1100, 25 px per point) are copies of the ones in `index.html`: change
 them together. A score needs a run token (`POST api/run` when the run starts)
@@ -100,7 +106,7 @@ and must be possible in the time since: this stops invented scores, not someone
 who plays or waits out the real time. The country is
 Cloudflare's `CF-IPCountry` header and the IP address is personal data: `purge()`
 in `db.js` erases it after 30 days, no API answer or log may contain it, and the
-notice under the game says so. Change the notice with the fields. To remove a score by hand, run
+notice on the initials screen (`privacy` in `TEXT`) says so. Change the notice with the fields. To remove a score by hand, run
 `DELETE FROM sem_travoes.scores WHERE id = <n>` in Railway's Data tab.
 
 ## Tests
@@ -122,6 +128,9 @@ from `at` (never `dist`, `speed`, `score()` or `W`), and take the same number of
 values from `rnd()` for every obstacle. Anything cosmetic uses `Math.random()`.
 A change to `KINDS`, `spawn()` or `pigeon()` changes every course, today's
 included, so release it knowing that the day's scores were made on another one.
+
+The weekly twist (`TWISTS`) may change the pool or the light, never the speed or
+the points, and every obstacle in a pool must be passable from 290 px/s.
 
 ## Themes
 

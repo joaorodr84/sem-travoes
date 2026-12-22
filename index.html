@@ -23,16 +23,28 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 canvas{width:min(100%,900px,calc((100vh - 110px)*2.35));aspect-ratio:var(--ar,800/340);display:block}
 button{margin-top:10px;font:inherit;color:inherit;background:none;border:2px solid currentColor;border-radius:8px;padding:8px 14px;cursor:pointer}
 div{text-align:center}
+#ui{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-content:flex-start;margin-top:10px;min-height:38px}
+#ui button{margin:0}
+#ui [hidden]{display:none}
+#modes{display:contents}
+button[aria-pressed="true"]{background:var(--fg,var(--ink));color:var(--bk,var(--bg));border-color:var(--fg,var(--ink))}
+button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+/* the row wraps here, so keep the room for it: the game must not jump when a button appears */
+@media (max-width:920px){#ui{min-height:84px}}
+@media (max-height:480px){#ui button{padding:5px 9px;font-size:12px}#ui{min-height:32px}#help{display:none}}
 p{margin:16px;text-align:center;opacity:.6}
-#privacy{margin:0 16px;font-size:11px;max-width:70ch}
 :root[data-contrast] p{opacity:1}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Jogo de corrida em cadeira de rodas"></canvas>
-<div><button id="lang" type="button">English</button></div>
+<div id="ui">
+<div id="modes" role="group"></div>
+<button id="board" type="button" hidden></button>
+<button id="share" type="button" hidden></button>
+<button id="lang" type="button">English</button>
+</div>
 <p id="help">Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som</p>
-<p id="privacy"></p>
 <script>
 (function(){
 'use strict';
@@ -40,7 +52,10 @@ var cv=document.getElementById('c'),g=cv.getContext('2d');
 var H=340,W=800,GY=295,PX=70,TAU=Math.PI*2;
 var V0=680,GRAV=2300,k=1;
 var state='ready',y,vy,held=false,speed,dist,obs,at,clock=0,rot=0,overAt=0,best=0,specks=[],clouds=[],night=0,used=false,after=0,fanfare=false;
-try{best=+localStorage.getItem('wheelrun-best')||0}catch(e){}
+
+// ?seed= and ?theme=
+var QUERY={};
+location.search.slice(1).split('&').forEach(function(p){var i=p.indexOf('=');if(i>0)try{QUERY[p.slice(0,i)]=decodeURIComponent(p.slice(i+1))}catch(e){}});
 
 /* ---- sound ----
    Every sound is made on the spot with the Web Audio API: no files to load and nothing to
@@ -100,25 +115,39 @@ var snd={
    copy as well: it is what the table shows when the server cannot be reached,
    and the game never waits for the network. The paths are relative on purpose:
    the game is served under /sem-travoes/ and a leading slash would miss it. */
-var scores=[],letters=[0,0,0],cur=0,mine=null,warn=0,tableAt=0,board=null,token=null;
+var scores=[],letters=[0,0,0],cur=0,mine=null,warn=0,tableAt=0,token=null;
+var boardAll=null,boardSeed=null; // what the server last said: all time, and this run's course
+var local=[],view='all'; // this browser's scores on this run's course, and which table is on screen
 var BLOCKED=['CUS','PUT','FDP','PQP','CRL','FDX','FUK','FUC','KKK','NAZ'];
 try{scores=JSON.parse(localStorage.getItem('wheelrun-scores'))||[];
   var li=localStorage.getItem('wheelrun-initials');if(/^[A-Z ]{3}$/.test(li))letters=li.split('').map(function(c){return c===' '?26:c.charCodeAt(0)-65})}catch(e){}
 function ch(n){return n===26?' ':String.fromCharCode(65+n)}
 function initials(){return letters.map(function(n){return ch(n)}).join('')}
-function rows(){return board||scores}
-function qualifies(n){var r=rows();return n>0&&(r.length<10||n>r[r.length-1].s)}
+function read(key,none){try{var v=JSON.parse(localStorage.getItem(key));return v===null?none:v}catch(e){return none}}
+function write(key,v){try{localStorage.setItem(key,JSON.stringify(v))}catch(e){}}
+function rows(which){return (which||view)==='run'?boardSeed||local:boardAll||scores}
+/* a daily or weekly run has a table of its own; a free run or a link counts for all time */
+function table(){return ranked()?'run':'all'}
+function qualifies(n){var r=rows(table());return n>0&&(r.length<10||n>r[r.length-1].s)}
 function api(path,body){
   if(typeof fetch!=='function')return Promise.reject();
   return fetch(path,{method:body?'POST':'GET',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j})});
 }
-function loadBoard(){api('api/scores').then(function(j){board=j.board}).catch(function(){})}
+function loadBoard(){
+  api('api/scores').then(function(j){boardAll=j.board}).catch(function(){});
+  // the server says which table it sent: any other means that this course is not open there
+  var s=seed;if(ranked())api('api/scores/'+s).then(function(j){if(j.seed===s&&s===seed)boardSeed=j.board}).catch(function(){});
+}
 // a score is only accepted with a token issued when its run started: the server
 // checks the distance against the time since then
-function newRun(){token=null;api('api/run',{}).then(function(j){token=j.token}).catch(function(){});loadBoard()}
+function newRun(){
+  var s=ranked()?seed:'',mark=++runs;token=null;
+  api('api/run',s?{seed:s}:{}).then(function(j){if(mark===runs)token=j.token}).catch(function(){});loadBoard();
+}
+var runs=0;
 function finish(){
-  mine=null;warn=0;cur=0;tableAt=clock;
+  mine=null;warn=0;cur=0;tableAt=clock;view=table();
   var top=qualifies(score());
   state=top?'enter':'table';
   if(top)snd.top();
@@ -126,12 +155,14 @@ function finish(){
 function save(){
   if(!initials().trim()||BLOCKED.indexOf(initials().trim())>=0){warn=clock+2;snd.no();return}
   mine={n:initials(),s:score(),d:Date.now()};
-  scores.push(mine);scores.sort(function(a,b){return b.s-a.s||a.d-b.d});scores=scores.slice(0,10);
-  try{localStorage.setItem('wheelrun-scores',JSON.stringify(scores));localStorage.setItem('wheelrun-initials',mine.n)}catch(e){}
+  var own=(view==='run'?local:scores).concat(mine).sort(function(a,b){return b.s-a.s||a.d-b.d}).slice(0,10);
+  if(view==='run'){local=own;write('wheelrun-scores-'+seed,own)}else{scores=own;write('wheelrun-scores',own)}
+  try{localStorage.setItem('wheelrun-initials',mine.n)}catch(e){}
   state='table';tableAt=clock;snd.ok();
-  var t=token;token=null;
-  if(t)api('api/scores',{token:t,n:mine.n,s:mine.s}).then(function(j){board=j.board;mine=j.rank?board[j.rank-1]:null})
-    .catch(function(){board=null}); // refused or unreachable: show the local table, which holds this score
+  var t=token,which=view,mark=runs;token=null;
+  function show(b){if(which==='run'){if(mark===runs)boardSeed=b}else boardAll=b}
+  if(t)api('api/scores',{token:t,n:mine.n,s:mine.s}).then(function(j){show(j.board);if(mark===runs)mine=j.rank?j.board[j.rank-1]:null})
+    .catch(function(){show(null)}); // refused or unreachable: show the local table, which holds this score
 }
 function turn(i,d){cur=i;letters[i]=(letters[i]+d+27)%27;snd.tick()}
 /* taps on the initials screen */
@@ -169,6 +200,51 @@ function speedAt(d,cap){return Math.min(cap,Math.sqrt(84100+14*Math.max(0,d)))}
 /* narrow screens show less of the street, so they stop at a lower speed */
 function topSpeed(){return Math.max(800,1100*(W-70)/730)}
 
+/* ---- which course ----
+   day: the same for everybody until midnight in Lisbon (SEMTR-19). week: the same for a week,
+   with a twist (SEMTR-36). free: a new one every time. link: the one in ?seed= (SEMTR-20). */
+var mode='day',link='',today='',week='';
+function pad2(n){return ('0'+n).slice(-2)}
+function dayNumber(d){return Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8))/864e5}
+function isoWeek(d){ // the Thursday of a week decides which year it belongs to
+  var n=dayNumber(d),thu=n+3-(n+3)%7,y=new Date(thu*864e5).getUTCFullYear(); // day 0 was a Thursday
+  return y+'-W'+pad2(Math.floor((thu-Date.UTC(y,0,1)/864e5)/7)+1);
+}
+function dates(){today=lisbonDate();week=isoWeek(today)}
+/* The twist of the week, in a fixed order so that everybody gets the same one without asking the
+   server. A twist picks other obstacles or the light, never the speed or the points: the server
+   only knows those rules (scores.js). Every obstacle in a list is passable from 290 px/s on. */
+var TWISTS=[{n:'night'},{n:'pigeons',pool:['pigeon']},{n:'works',pool:['cone','cones','stairs','curb']},{n:'shopping',pool:['cart','bin','curb']}];
+var twist=null;
+function twistOf(s){
+  var m=/^(\d{4})-W(\d\d)$/.exec(s);if(!m)return null;
+  var jan4=Date.UTC(+m[1],0,4)/864e5,thu=jan4+3-(jan4+3)%7+7*(m[2]-1); // 4 January is always in week 1
+  return TWISTS[Math.floor(thu/7)%TWISTS.length];
+}
+function ranked(){return mode==='day'||mode==='week'}
+function course(){return mode==='day'?today:mode==='week'?week:mode==='link'?link:randomSeed()}
+dates();
+try{var sm=localStorage.getItem('wheelrun-mode');if(sm==='week'||sm==='free')mode=sm}catch(e){}
+link=(QUERY.seed||'').replace(/[^A-Za-z0-9-]/g,'').slice(0,32); // only ever hashed, never put in the page as HTML
+if(link)mode=link===today?'day':link===week?'week':'link';
+if(mode!=='link')link='';
+/* What is kept per course (best, table, ghost) would grow for ever: keep the last 7 courses.
+   A free run is never played again, so it keeps nothing. */
+function remember(){
+  if(mode==='free')return;
+  var list=read('wheelrun-seeds',[]).filter(function(s){return s!==seed});list.push(seed);
+  while(list.length>7){var old=list.shift();['best','scores','ghost'].forEach(function(n){try{localStorage.removeItem('wheelrun-'+n+'-'+old)}catch(e){}})}
+  write('wheelrun-seeds',list);
+}
+/* days in a row with a finished daily run (SEMTR-33); the date is the course's, so Lisbon's */
+var streak=read('wheelrun-streak',{last:'',n:0,max:0});
+function countDay(){
+  if(mode!=='day'||streak.last===seed)return;
+  streak.n=streak.last&&dayNumber(seed)-dayNumber(streak.last)===1?streak.n+1:1;
+  streak.last=seed;streak.max=Math.max(streak.max,streak.n);write('wheelrun-streak',streak);
+}
+function streakNow(){return streak.last&&dayNumber(today)-dayNumber(streak.last)<2?streak.n:0}
+
 function resize(){
   var cw=cv.clientWidth||800,d=window.devicePixelRatio||1;
   W=Math.max(480,Math.min(800,cw*1.25));
@@ -177,7 +253,8 @@ function resize(){
   k=cv.width/W;
 }
 function reset(){
-  seed=randomSeed();rnd=generator(seed);
+  dates();seed=course();rnd=generator(seed);twist=twistOf(seed);
+  local=mode==='free'?[]:read('wheelrun-scores-'+seed,[]);best=mode==='free'?+read('wheelrun-best',0)||0:+read('wheelrun-best-'+seed,0)||0;boardSeed=null;
   y=0;vy=0;speed=290;dist=0;night=0;used=false;after=0;fanfare=false;obs=[];at=AHEAD+320;
   specks=[];for(var i=0;i<40;i++)specks.push({x:Math.random()*800,y:GY+5+Math.random()*22,w:1+Math.random()*5});
   clouds=[{x:260,y:85},{x:620,y:115}];
@@ -189,6 +266,13 @@ var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
     help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som · C para alto contraste',
     privacy:'Ao guardar um recorde online, ficam no servidor as iniciais, os pontos, a data, o país, a duração e, durante 30 dias, o endereço IP (para detetar batota).',
+    modes:{day:'Do dia',week:'Da semana',free:'Livre',link:'Desafio'},modesLabel:'Percurso',
+    dayTable:'PERCURSO DO DIA',weekTable:'PERCURSO DA SEMANA',freeTitle:'PERCURSO LIVRE',linkTitle:'DESAFIO:',
+    twists:{night:'noite toda',pigeons:'só pombos',works:'obras na rua',shopping:'dia de compras'},
+    next:'novo percurso em',streak:'# dias seguidos',streakMax:'o teu máximo: # dias seguidos',
+    toAll:'Tabela de sempre',toRun:{day:'Tabela do dia',week:'Tabela da semana'},
+    share:'Partilhar',copied:'Copiado!',copyThis:'Copia este texto:',shareText:'Fiz # pontos em Sem Travões. Consegues bater-me?',
+    months:['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],
     natal:'FELIZ NATAL!',
     title:'SEM TRAVÕES',start:'CARREGA EM ESPAÇO OU TOCA',paused:'EM PAUSA',over:'F I M   D O   J O G O',
     double:'SALTO DUPLO DISPONÍVEL',doubleHow:'carrega outra vez no ar',
@@ -198,6 +282,13 @@ var TEXT={
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
     help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound · C for high contrast',
     privacy:'Saving a high score online stores the initials, score, date, country, run time and, for 30 days, the IP address (to spot cheating).',
+    modes:{day:'Daily',week:'Weekly',free:'Free run',link:'Challenge'},modesLabel:'Course',
+    dayTable:'DAILY COURSE',weekTable:'WEEKLY COURSE',freeTitle:'FREE RUN',linkTitle:'CHALLENGE:',
+    twists:{night:'night all the way',pigeons:'only pigeons',works:'road works',shopping:'shopping day'},
+    next:'new course in',streak:'# days in a row',streakMax:'your longest: # days in a row',
+    toAll:'All-time table',toRun:{day:'Daily table',week:'Weekly table'},
+    share:'Share',copied:'Copied!',copyThis:'Copy this text:',shareText:'I scored # points in Sem Travões (No Brakes). Can you beat me?',
+    months:['January','February','March','April','May','June','July','August','September','October','November','December'],
     natal:'MERRY CHRISTMAS!',
     title:'NO BRAKES',start:'PRESS SPACE OR TAP',paused:'PAUSED',over:'G A M E   O V E R',
     double:'DOUBLE HOP UNLOCKED',doubleHow:'press again in the air',
@@ -223,9 +314,12 @@ function spawn(){
   var from=at-AHEAD,sc=Math.floor(from/25),u=[rnd(),rnd(),rnd()],v=speedAt(from,1100);
   // past 1000 points: 8 familiar obstacles to practise the double hop, then the first car
   if(sc>=1000)after++;
-  var pool=KINDS.filter(function(o){return (!o.min||sc>=o.min)&&(o.n!=='car'||after>9)});
+  var pool=KINDS.filter(function(o){
+    if(twist&&twist.pool)return twist.pool.indexOf(o.n)>=0;
+    return (!o.min||sc>=o.min)&&(o.n!=='car'||after>9);
+  });
   var t=pool[u[0]*pool.length|0];
-  if(after===9)t=KINDS[KINDS.length-1];
+  if(after===9&&!(twist&&twist.pool))t=KINDS[KINDS.length-1];
   var o={x:PX+at-dist,n:t.n,w:t.w,h:t.h,b:0},ow=t.w,extra=0;
   // the car is as long as this screen's speed allows, but takes the same room on every screen
   if(t.n==='car'){o.w=Math.max(t.w,Math.round(speedAt(from,topSpeed())*0.33));ow=Math.max(t.w,Math.round(v*0.33))}
@@ -257,7 +351,7 @@ function press(){
   if(state==='over'||state==='enter')return;
   if(state==='table'){if(clock-tableAt<0.6)return;reset();state='run';newRun();return}
   if(state==='paused'){state='run';return}
-  if(state==='ready'){state='run';newRun()}
+  if(state==='ready'){dates();if(mode!=='free'&&seed!==course())reset();state='run';newRun()} // the day may have changed since the page was opened
   held=true;
   if(y===0){vy=V0;used=false;snd.hop()}
   else if(!used&&score()>=1000){vy=V0;used=true;snd.hop2()}
@@ -277,7 +371,7 @@ function update(dt){
   // first night at 700 points, then colours flip every 300, with a short fade
   var sc=score();
   if(sc>=1000&&!fanfare){fanfare=true;snd.unlock()} // the notice appears at the same moment
-  var want=sc<700?0:(Math.floor((sc-700)/300)+1)%2;
+  var want=twist&&twist.n==='night'?1:sc<700?0:(Math.floor((sc-700)/300)+1)%2;
   night+=Math.max(-dt*4,Math.min(dt*4,want-night));
   speed=speedAt(dist,topSpeed());
   dist+=speed*dt;rot+=speed*dt/17;
@@ -300,7 +394,8 @@ function update(dt){
   clouds.forEach(function(c){c.x-=speed*dt*0.12;if(c.x<-60){c.x=W+40;c.y=70+Math.random()*60}});
   if(obs.some(hit)){
     state='over';overAt=clock;held=false;snd.crash();said=(said+1)%L.phrases.length;
-    if(score()>best){best=score();try{localStorage.setItem('wheelrun-best',best)}catch(e){}}
+    if(score()>best){best=score();write(mode==='free'?'wheelrun-best':'wheelrun-best-'+seed,best)}
+    remember();countDay();
   }
 }
 
@@ -317,8 +412,6 @@ function lisbonDate(t){
     .formatToParts(t||new Date()).forEach(function(p){o[p.type]=p.value});return o.year+'-'+o.month+'-'+o.day}
   catch(e){return (t||new Date()).toISOString().slice(0,10)} // no time zone data: Lisbon is UTC or one hour off it
 }
-var QUERY={};
-location.search.slice(1).split('&').forEach(function(p){var i=p.indexOf('=');if(i>0)try{QUERY[p.slice(0,i)]=decodeURIComponent(p.slice(i+1))}catch(e){}});
 var THEMES={
   natal:{from:1201,to:106,
     // a small bell: two high notes, quieter than the plain hop they replace
@@ -374,6 +467,7 @@ function colors(){
   var c=day.map(function(v,i){return 'rgb('+[16,8,0].map(function(sh){var x=v>>sh&255,z=other[i]>>sh&255;return Math.round(x+(z-x)*night)}).join(',')+')'});
   bg=c[0];ink=c[1];soft=c[2];
   document.body.style.background=bg;document.body.style.color=ink;
+  document.body.style.setProperty('--fg',ink);document.body.style.setProperty('--bk',bg); // for the pressed button, day and night
 }
 function path(pts,w,c,fill){
   g.beginPath();g.moveTo(pts[0],pts[1]);
@@ -481,8 +575,22 @@ function drawEntry(){
   if(warn>clock)label(L.pick,W/2,226,12);
   else label(L.howType,W/2,226,11);
 }
+function longDate(d){
+  return +d.slice(8)+' '+(lang==='pt'?'de ':'')+L.months[+d.slice(5,7)-1];
+}
+var untilAt=-1,untilText='';
+function untilNext(){ // until midnight in Lisbon, or the end of Sunday; worked out once a second
+  if(untilAt!==Math.floor(clock)){
+    untilAt=Math.floor(clock);var hm=[0,0];
+    try{hm=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).split(':')}catch(e){}
+    var min=1440-hm[0]*60-hm[1],d=mode==='week'?6-(dayNumber(today)+3)%7:0;
+    untilText=(d?d+' d ':'')+Math.floor(min/60)+' h '+pad2(min%60)+' min';
+  }
+  return untilText;
+}
 function drawTable(){
-  label(L.table,W/2,40,22);
+  label(view==='run'?L[mode+'Table']:L.table,W/2,view==='run'?28:36,22);
+  if(view==='run')label((twist?L.twists[twist.n]:longDate(seed))+' · '+L.next+' '+untilNext(),W/2,48,11);
   for(var i=0;i<10;i++){
     var e=rows()[i],x=W/2+(i<5?-200:30),yy=82+(i%5)*30;
     if(e&&e===mine){g.fillStyle=ink;g.fillRect(x-8,yy-18,186,25)}
@@ -526,19 +634,24 @@ function draw(){
   g.fillStyle=soft;specks.forEach(function(s){g.fillRect(s.x,s.y,s.w,1.5)});
   obs.forEach(obstacle);
   hero();
-  var hi=Math.max(best,scores.length?scores[0].s:0,board&&board.length?board[0].s:0);
+  var tops=[ranked()?local:mode==='free'?scores:[],(ranked()?boardSeed:mode==='free'?boardAll:null)||[]];
+  var hi=Math.max(best,tops[0].length?tops[0][0].s:0,tops[1].length?tops[1][0].s:0);
   label((hi?'HI '+pad(hi)+' m   ':'')+pad(score())+' m',W-14,24,15,'right');
   // part of the top bar, on its own row so it never meets the score on a narrow screen; 100 m is about 4 s
   if((state==='run'||state==='paused')&&score()>=1000&&score()<1100){
     g.fillStyle=bg;g.strokeStyle=ink;g.lineWidth=(2)*bold;g.beginPath();g.rect(W/2-112,36,224,40);g.fill();g.stroke();
     label(L.double,W/2,54,14);label(L.doubleHow,W/2,69,11);
   }
-  if(state==='ready'){label(L.title,W/2,128,30);label(L.start,W/2,166,12);if(theme===THEMES.natal)label(L.natal,W/2,88,13)}
+  if(state==='ready'){label(L.title,W/2,128,30);label(L.start,W/2,166,12);
+    label(mode==='day'?L.dayTable+' · '+longDate(seed):mode==='week'?L.weekTable+' · '+L.twists[twist.n]:mode==='link'?L.linkTitle+' '+seed:L.freeTitle,W/2,190,12);
+    var n=streakNow();if(mode==='day'&&streak.max>1)label((n>1?L.streak.replace('#',n)+' · ':'')+L.streakMax.replace('#',streak.max),W/2,210,11);
+    if(theme===THEMES.natal)label(L.natal,W/2,88,13)}
   if(state==='paused')label(L.paused,W/2,145,18);
   if(state==='over'){label(L.phrases[Math.max(0,said)],W/2,105,24);label(L.over,W/2,145,20)}
 }
 
 addEventListener('keydown',function(e){
+  if(e.target.closest&&e.target.closest('button'))return; // Space and Enter belong to the button that has the focus
   if(state==='enter'){
     if(e.ctrlKey||e.metaKey||e.altKey)return;
     var used_=true;
@@ -563,8 +676,7 @@ var lb=document.getElementById('lang');
 function words(){
   L=TEXT[lang];document.documentElement.lang=L.html;cv.setAttribute('aria-label',L.canvas);
   lb.textContent=L.other;
-  document.getElementById('help').textContent=L.help;
-  document.getElementById('privacy').textContent=L.privacy;
+  shown='';
 }
 function toggleContrast(){
   setContrast(!contrast);try{localStorage.setItem('wheelrun-contrast',contrast?'1':'0')}catch(e){}
@@ -573,10 +685,48 @@ function setMuted(m){
   muted=m;try{localStorage.setItem('wheelrun-muted',m?'1':'0')}catch(e){}
   if(!m){audio();snd.hop()} // a blip to show it is back on
 }
-lb.addEventListener('pointerdown',function(e){e.stopPropagation()});
+/* ---- the buttons under the game ----
+   Real buttons and not canvas drawings, so the keyboard and screen readers get them for free. */
+var ui=document.getElementById('ui'),modesEl=document.getElementById('modes'),bb=document.getElementById('board'),sb=document.getElementById('share'),help=document.getElementById('help');
+ui.addEventListener('pointerdown',function(e){e.stopPropagation()}); // a tap here must not hop
+// after a click with the mouse or a finger, Space must hop again; from the keyboard the focus stays
+ui.addEventListener('click',function(e){if(e.detail&&document.activeElement)document.activeElement.blur()});
+function on(el,yes){if(el.hidden===yes)el.hidden=!yes}
+var shown='';
+function syncUI(){ // called on every frame, does something only when a screen changes
+  var key=[state,mode,view,lang].join();if(key===shown)return;shown=key;
+  var still=state==='ready'||state==='table';
+  modesEl.setAttribute('aria-label',L.modesLabel);
+  modesEl.textContent='';
+  if(still)(link?['link','day','week','free']:['day','week','free']).forEach(function(m){
+    var b=document.createElement('button');b.type='button';b.textContent=L.modes[m];b.setAttribute('aria-pressed',m===mode);
+    b.addEventListener('click',function(){setMode(m)});modesEl.appendChild(b);
+  });
+  on(bb,state==='table'&&ranked());bb.textContent=view==='run'?L.toAll:L.toRun[mode]||'';
+  on(sb,state==='table');sb.textContent=L.share;
+  help.textContent=state==='enter'?L.privacy:L.help;
+}
+function setMode(m){
+  mode=m;if(m!=='link')try{localStorage.setItem('wheelrun-mode',m)}catch(e){}
+  state='ready';view='all';reset();loadBoard();
+}
+bb.addEventListener('click',function(){view=view==='run'?'all':'run'});
+/* The browser's own share sheet where there is one (phones), else the clipboard. The link has the
+   final slash because the Worker drops the query string when it redirects to add it. */
+sb.addEventListener('click',function(){
+  var base=/^http/.test(location.protocol)?location.origin+location.pathname.replace(/index\.html$/,''):'https://jogar.deficientezinho.pt/sem-travoes/';
+  var url=base+'?seed='+seed,text=L.shareText.replace('#',score());
+  function copy(){
+    var all=text+' '+url;
+    if(navigator.clipboard)navigator.clipboard.writeText(all).then(function(){sb.textContent=L.copied;setTimeout(function(){shown=''},2000)},function(){prompt(L.copyThis,all)});
+    else prompt(L.copyThis,all);
+  }
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches)navigator.share({text:text,url:url}).catch(function(e){if(e.name!=='AbortError')copy()});
+  else copy();
+});
 lb.addEventListener('click',function(){
   lang=lang==='pt'?'en':'pt';try{localStorage.setItem('wheelrun-lang',lang)}catch(e){}
-  lb.blur();words();
+  words();
 });
 words();
 addEventListener('pointerdown',function(e){
@@ -597,7 +747,7 @@ var last=0;
 function loop(t){
   var dt=Math.min(0.05,(t-last)/1000||0);last=t;
   for(var n=Math.ceil(dt/0.008),i=0;i<n;i++)update(dt/n);
-  draw();requestAnimationFrame(loop);
+  draw();syncUI();requestAnimationFrame(loop);
 }
 pickTheme();reset();resize();loadBoard();requestAnimationFrame(loop);
 })();

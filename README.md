@@ -70,7 +70,25 @@ up on the game over screen.
 European Portuguese (default) or English, switched with the button under the
 game and remembered in the browser.
 
+## Courses
+
+| Button | Course | Table |
+| --- | --- | --- |
+| Do dia / Daily | The same for everybody until midnight in Portugal | Top 10 of the day |
+| Da semana / Weekly | The same for a week, with a twist | Top 10 of the week |
+| Livre / Free run | A new one every time | All time |
+
+`?seed=<text>` at the end of the address (up to 32 letters, digits and `-`) starts
+that course; the share button makes such a link. It counts for the all-time table,
+unless it is today's or this week's course.
+
+## Themes
+
+Christmas, from 1 December to 6 January. `?theme=natal` shows it at any time and
+`?theme=none` turns it off.
+
 ## High scores
 
-Top 10 with three initials (a space is allowed), stored in the player's own
-browser. Test-level runs are not recorded.
+Top 10 with three initials (a space is allowed). A score sent to the server keeps
+the initials, score, date, course, country, run time and, for 30 days, the IP
+address.

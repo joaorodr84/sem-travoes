@@ -11,9 +11,23 @@ does now, not how it was built.
   snow, presents instead of curbs and bins, hats on the pigeons and a small bell
   on each hop. The obstacles keep their size, and `?theme=none` at the end of the
   address turns it off.
+- A daily course: everybody gets the same obstacles until midnight in Portugal,
+  with its own top 10 and the time left until the next one. The buttons under the
+  game choose between it, the weekly course and a free run, which is new every
+  time and counts for the all-time table, as before.
+- A weekly course with a twist (night all the way, only pigeons, road works or a
+  shopping day) and its own top 10.
+- A streak on the start screen: how many days in a row you finished a daily run.
+- A share button on the high score screen. It sends your score and a link to the
+  very same course, so a friend can try to beat you.
 - An online high score also keeps the country, the length of the run and, for 30
   days, the IP address, to help spot cheating. None of it is shown to anyone in
-  the game, and a notice under the game says what is stored.
+  the game, and a notice on the initials screen says what is stored.
+
+### Changed
+
+- The start screen opens on the daily course instead of a free run. The game
+  remembers the last choice.
 
 ## [1.2.0] - 2026-12-22
 
