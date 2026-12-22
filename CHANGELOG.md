@@ -7,6 +7,10 @@ does now, not how it was built.
 
 ### Added
 
+- From 1 December to 6 January the game dresses for Christmas: a Santa hat,
+  snow, presents instead of curbs and bins, hats on the pigeons and a small bell
+  on each hop. The obstacles keep their size, and `?theme=none` at the end of the
+  address turns it off.
 - An online high score also keeps the country, the length of the run and, for 30
   days, the IP address, to help spot cheating. None of it is shown to anyone in
   the game, and a notice under the game says what is stored.

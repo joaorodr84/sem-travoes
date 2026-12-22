@@ -145,3 +145,11 @@ turn them off.*
   under the game. Rejected: a hash of the address, which cannot be looked up or
   blocked. Checked with `pg-mem`. Not yet checked: that the `jogar` Worker passes
   `CF-IPCountry` on.
+- SEMTR-18 made the course come from a seed: a separate mulberry32 generator,
+  three values per obstacle whatever the pool, and obstacles placed by distance
+  instead of by the frame they appear in. The first 200 obstacles are identical
+  at 30, 60 and 144 fps and on a 390 px phone.
+- SEMTR-37 and SEMTR-38 added seasonal themes and the first one, Christmas (1
+  December to 6 January, Lisbon time). Cosmetic only. A search over press times
+  found a way through every obstacle at the speed it first appears, at 290 and at
+  1100; the tightest is the middle pigeon at 290, with 160 ms to press.

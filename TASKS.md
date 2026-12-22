@@ -10,7 +10,6 @@ reused, and never renumbered.
 | ID | Task | Status | Commit |
 | --- | --- | --- | --- |
 | SEMTR-17 | Promote the other games on the game-over screen | open | |
-| SEMTR-18 | Make the course come from a seed | open | |
 | SEMTR-19 | Daily course | open | |
 | SEMTR-20 | Seed in the URL | open | |
 | SEMTR-21 | Daily top 10 in the database | open | |
@@ -29,13 +28,14 @@ reused, and never renumbered.
 | SEMTR-34 | Visual cues for the sounds | open | |
 | SEMTR-35 | Gamepad support | open | |
 | SEMTR-36 | Weekly special course | open | |
-| SEMTR-37 | Seasonal theme system | open | |
-| SEMTR-38 | Christmas theme | open | |
 
 ## Done
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-38 | Christmas theme | done | 2026-12-22 |
+| SEMTR-37 | Seasonal theme system | done | 2026-12-22 |
+| SEMTR-18 | Make the course come from a seed | done | 2026-12-22 |
 | SEMTR-39 | Store more about each score: country, IP address and run time | done | 2026-12-22 |
 | SEMTR-16 | Add a high contrast mode, with a toggle next to the speaker | done | 2026-12-22 |
 | SEMTR-15 | Put the sound switch on the screen as a speaker icon | done | 2026-12-22 |

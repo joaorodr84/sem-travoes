@@ -114,6 +114,21 @@ in `reset()` and put them back before committing. A change to
 jumps, speed or obstacle sizes must leave every obstacle passable at the top
 speed (1100) and at the speed where it first appears.
 
+## The course
+
+The seed alone decides the obstacles: same seed, same course, on any machine,
+frame rate or screen width. In `spawn()` use only `rnd()` and values worked out
+from `at` (never `dist`, `speed`, `score()` or `W`), and take the same number of
+values from `rnd()` for every obstacle. Anything cosmetic uses `Math.random()`.
+A change to `KINDS`, `spawn()` or `pigeon()` changes every course, today's
+included, so release it knowing that the day's scores were made on another one.
+
+## Themes
+
+`THEMES` in `index.html` dresses the game by date (Lisbon time). Cosmetic only:
+never the collision boxes, the score or the course. `?theme=natal` forces one and
+`?theme=none` turns them off.
+
 ## Sound
 
 No sound files: `index.html` synthesizes every sound with the Web Audio API (`tone()`

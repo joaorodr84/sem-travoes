@@ -21,26 +21,6 @@ control), cross-promote our own games.
   and sphinx are candidates, not confirmed).
 - Not in scope: a shared `games.json`; revisit if the list grows past a few games.
 
-## [P2] SEMTR-18: Make the course come from a seed
-
-The base of the daily course, of shareable links and of the ghost. Today every
-random choice uses `Math.random()`, so no two runs are alike.
-
-- Add a small seeded generator (mulberry32 is 6 lines) and give each run a seed
-  (a string, hashed to a number). A free run gets a random seed, so any run can
-  be replayed or shared later.
-- Only the *course* uses it: in `spawn()` the pick from the pool and the gap, and
-  in `pigeon()` the height and the drop. The cosmetics (`specks`, `clouds`, noise
-  in the sounds, the game-over phrase) stay on `Math.random()`, so they cannot
-  push the course out of step.
-- Frame rate must not change the course. `spawn()` runs when `gap` drops to 0,
-  and `score()` (which picks the pool) can cross a threshold one frame earlier or
-  later on another machine. So every spawn draws the same fixed number of values,
-  whatever the pool, and picks from them afterwards.
-- Check: the same seed gives the same first 200 obstacles, run at 30, 60 and 144
-  fps (steps of `update()` stubbed). A temporary check, removed before commit.
-- No visible change for the player yet.
-
 ## [P2] SEMTR-19: Daily course
 
 Everybody gets the same course on the same day.
@@ -301,45 +281,3 @@ A weekly seed with a twist: night all the time, only pigeons, and so on.
 - Its own top 10 per week, like the daily one (SEMTR-21): the server accepts a
   weekly score only in its own week.
 - Needs SEMTR-18, SEMTR-19, SEMTR-21 and SEMTR-22.
-
-## [P2] SEMTR-37: Seasonal theme system
-
-A way to dress the game for a date, without touching the game. Christmas
-(SEMTR-38) is the first theme.
-
-- A theme is a set of drawing overrides (chair accessory, background details,
-  obstacle looks, an optional sound) chosen by a date range in Lisbon time
-  (`Europe/Lisbon`, like the daily course), so everyone sees the same theme on
-  the same day.
-- `?theme=<name>` forces a theme and `?theme=none` turns it off, for testing and
-  for anyone who does not want it. Add a toggle on screen if `?theme` is too
-  hidden, saved under `wheelrun-theme`.
-- **Cosmetic only.** A theme never changes `hit()`, the sizes in `KINDS`, the
-  spawn rules, the score, or the seed: the course and the daily table stay the
-  same under any theme. Draw with `Math.random()` only, never the course
-  generator from SEMTR-18, or the theme would change the course.
-- Must read in day, night and high contrast, and anything that moves (snow)
-  follows reduced motion (SEMTR-26).
-- Later themes are cheap once this exists (Carnaval, Santos Populares, 25 de
-  Abril, Halloween, New Year); not part of this task.
-- Needs nothing, but is easier after SEMTR-18 (to check the course is the same
-  with and without a theme).
-
-## [P2] SEMTR-38: Christmas theme
-
-The first seasonal theme, on the system from SEMTR-37. Window: 1 December to
-6 January.
-
-- A Santa hat on the chair, snow falling and a few flakes on the ground line,
-  presents instead of the curbs and bins, a hat on the pigeon. Each keeps the
-  size and collision box of what it replaces.
-- A short bell jingle on the hop (synthesized in `snd`, no files), quiet like
-  the rest: the master gain stays at 0.18.
-- The game-over phrases and the title keep their tone; one Christmas line is
-  fine ("FELIZ NATAL!" / "MERRY CHRISTMAS!") in `TEXT`, PT/EN.
-- Check every obstacle is still passable at 290 and at 1100 (see "Tests" in
-  `CLAUDE.md`), and that a run on the same seed has the same obstacles with the
-  theme on and off.
-- **Timing:** it is 22 December 2026. If it should be live this year, build a
-  small version first (hat, snow, jingle) and release it, since only a release
-  deploys; otherwise it waits for next December.
