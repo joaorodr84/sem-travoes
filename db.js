@@ -1,0 +1,76 @@
+'use strict';
+// The only file that knows SQL. The game owns the `sem_travoes` schema: other
+// games on the same Postgres get their own schema, so a later per-game role
+// can be limited to it. Only the top 10 is ever stored (see submit), so the
+// table cannot grow however many scores are posted.
+const SCHEMA = 'sem_travoes';
+const TOP = 10;
+
+function openDb(pool) {
+  // One submission at a time: the check, insert and prune below are separate
+  // statements, and Railway runs a single instance of this service.
+  let queue = Promise.resolve();
+  const serial = (fn) => {
+    const run = queue.then(fn, fn);
+    queue = run.catch(() => {});
+    return run;
+  };
+
+  const ranked = async (limit) => {
+    const { rows } = await pool.query(
+      `SELECT id, initials, score, created_at FROM ${SCHEMA}.scores
+       ORDER BY score DESC, created_at ASC, id ASC LIMIT ${limit}`
+    );
+    return rows;
+  };
+  // {n, s, d} is the shape index.html keeps in localStorage, so the table
+  // drawing code takes either source.
+  const shape = (r) => ({ n: r.initials, s: r.score, d: new Date(r.created_at).getTime() });
+
+  return {
+    async init() {
+      await pool.query(`CREATE SCHEMA IF NOT EXISTS ${SCHEMA}`);
+      await pool.query(
+        `CREATE TABLE IF NOT EXISTS ${SCHEMA}.scores (
+           id serial PRIMARY KEY,
+           initials text NOT NULL,
+           score integer NOT NULL CHECK (score BETWEEN 1 AND 1000000),
+           created_at timestamptz NOT NULL DEFAULT now()
+         )`
+      );
+      await pool.query(
+        `CREATE INDEX IF NOT EXISTS scores_rank ON ${SCHEMA}.scores (score DESC, created_at ASC)`
+      );
+    },
+
+    async top() {
+      return (await ranked(TOP)).map(shape);
+    },
+
+    // Returns the new top 10 and the 1-based rank of this score in it, or
+    // rank null when it did not make the table (nothing is stored then).
+    submit(initials, score) {
+      return serial(async () => {
+        const before = await ranked(TOP);
+        // An equal score does not displace an earlier one, like the local table.
+        if (before.length >= TOP && score <= before[TOP - 1].score) {
+          return { board: before.map(shape), rank: null };
+        }
+        const { rows } = await pool.query(
+          `INSERT INTO ${SCHEMA}.scores (initials, score) VALUES ($1, $2) RETURNING id`,
+          [initials, score]
+        );
+        const id = rows[0].id;
+        const after = await ranked(TOP + 1);
+        if (after.length > TOP) {
+          await pool.query(`DELETE FROM ${SCHEMA}.scores WHERE id = $1`, [after[TOP].id]);
+          after.length = TOP;
+        }
+        const at = after.findIndex((r) => r.id === id);
+        return { board: after.map(shape), rank: at < 0 ? null : at + 1 };
+      });
+    },
+  };
+}
+
+module.exports = { openDb };

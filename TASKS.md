@@ -9,12 +9,12 @@ reused, and never renumbered.
 
 | ID | Task | Status | Commit |
 | --- | --- | --- | --- |
-| SEMTR-4 | Shared high scores in a database | todo | — |
 
 ## Done
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-4 | Shared high scores in a database | done | 2026-12-22 |
 | SEMTR-10 | Add the logos and the favicon | done | 2026-12-22 |
 | SEMTR-9 | Point the docs at the jogar.deficientezinho.pt/sem-travoes address | done | 2026-12-22 |
 | SEMTR-3 | Host the game | done | 2026-12-21 |

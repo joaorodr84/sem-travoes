@@ -47,6 +47,21 @@ on Railway.*
   through a Cloudflare Worker named `jogar` that forwards each `/<game>` path to
   that game's Railway service.
 
+- The top 10 became shared through a Postgres on Railway. `server.js` serves the
+  page and the API, `db.js` holds the only SQL and `scores.js` the rules. Only the
+  top 10 is ever stored, so the table cannot grow. A score needs a signed
+  single-use run token issued at the start of the run, and must be possible in the
+  time since then. That stops invented scores, not someone who plays or waits out
+  the real time. Initials are 3 letters or spaces, with a blocklist.
+- Rejected: one shared scores table with a game column (games rank differently),
+  a database per game (cost), Cloudflare D1 (the owner is on Railway), storing
+  every submitted score (growth) and trusting the client.
+- The game never waits for the network and keeps its local top 10 as fallback.
+- Checked with an in-memory Postgres (pg-mem) and an end-to-end run in jsdom.
+  Not yet checked: a real Postgres, a real browser, the Cloudflare Worker
+  (`CF-Connecting-IP` and POST bodies through it), and the Railway database and
+  variables, which the owner creates by hand.
+
 ## Era 3: A face for the game
 
 *In plain words: the game gets a logo and a browser tab icon.*

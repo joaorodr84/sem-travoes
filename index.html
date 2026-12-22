@@ -35,14 +35,28 @@ var V0=680,GRAV=2300,k=1;
 var state='ready',y,vy,held=false,speed,dist,obs,gap,clock=0,rot=0,overAt=0,best=0,specks=[],clouds=[],night=0,used=false,after=0;
 try{best=+localStorage.getItem('wheelrun-best')||0}catch(e){}
 
-/* ---- high scores (kept in this browser only) ---- */
-var scores=[],letters=[0,0,0],cur=0,mine=null,warn=0,tableAt=0;
+/* ---- high scores ----
+   The shared top 10 lives on the server (SEMTR-4). The browser keeps its own
+   copy as well: it is what the table shows when the server cannot be reached,
+   and the game never waits for the network. The paths are relative on purpose:
+   the game is served under /sem-travoes/ and a leading slash would miss it. */
+var scores=[],letters=[0,0,0],cur=0,mine=null,warn=0,tableAt=0,board=null,token=null;
 var BLOCKED=['CUS','PUT','FDP','PQP','CRL','FDX','FUK','FUC','KKK','NAZ'];
 try{scores=JSON.parse(localStorage.getItem('wheelrun-scores'))||[];
   var li=localStorage.getItem('wheelrun-initials');if(/^[A-Z ]{3}$/.test(li))letters=li.split('').map(function(c){return c===' '?26:c.charCodeAt(0)-65})}catch(e){}
 function ch(n){return n===26?' ':String.fromCharCode(65+n)}
 function initials(){return letters.map(function(n){return ch(n)}).join('')}
-function qualifies(n){return n>0&&(scores.length<10||n>scores[scores.length-1].s)}
+function rows(){return board||scores}
+function qualifies(n){var r=rows();return n>0&&(r.length<10||n>r[r.length-1].s)}
+function api(path,body){
+  if(typeof fetch!=='function')return Promise.reject();
+  return fetch(path,{method:body?'POST':'GET',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j})});
+}
+function loadBoard(){api('api/scores').then(function(j){board=j.board}).catch(function(){})}
+// a score is only accepted with a token issued when its run started: the server
+// checks the distance against the time since then
+function newRun(){token=null;api('api/run',{}).then(function(j){token=j.token}).catch(function(){});loadBoard()}
 function finish(){
   mine=null;warn=0;cur=0;tableAt=clock;
   state=qualifies(score())?'enter':'table';
@@ -53,6 +67,9 @@ function save(){
   scores.push(mine);scores.sort(function(a,b){return b.s-a.s||a.d-b.d});scores=scores.slice(0,10);
   try{localStorage.setItem('wheelrun-scores',JSON.stringify(scores));localStorage.setItem('wheelrun-initials',mine.n)}catch(e){}
   state='table';tableAt=clock;
+  var t=token;token=null;
+  if(t)api('api/scores',{token:t,n:mine.n,s:mine.s}).then(function(j){board=j.board;mine=j.rank?board[j.rank-1]:null})
+    .catch(function(){board=null}); // refused or unreachable: show the local table, which holds this score
 }
 function turn(i,d){cur=i;letters[i]=(letters[i]+d+27)%27}
 /* taps on the initials screen */
@@ -143,9 +160,9 @@ function score(){return Math.floor(dist/25)}
 
 function press(){
   if(state==='over'||state==='enter')return;
-  if(state==='table'){if(clock-tableAt<0.6)return;reset();state='run';return}
+  if(state==='table'){if(clock-tableAt<0.6)return;reset();state='run';newRun();return}
   if(state==='paused'){state='run';return}
-  if(state==='ready')state='run';
+  if(state==='ready'){state='run';newRun()}
   held=true;
   if(y===0){vy=V0;used=false}
   else if(!used&&score()>=1000){vy=V0;used=true}
@@ -307,7 +324,7 @@ function drawEntry(){
 function drawTable(){
   label(L.table,W/2,40,22);
   for(var i=0;i<10;i++){
-    var e=scores[i],x=W/2+(i<5?-200:30),yy=82+(i%5)*30;
+    var e=rows()[i],x=W/2+(i<5?-200:30),yy=82+(i%5)*30;
     if(e&&e===mine){g.fillStyle=ink;g.fillRect(x-8,yy-18,186,25)}
     g.font='bold 17px ui-monospace,Menlo,Consolas,monospace';g.textAlign='left';
     g.fillStyle=e&&e===mine?bg:(e?ink:soft);
@@ -329,7 +346,7 @@ function draw(){
   g.fillStyle=soft;specks.forEach(function(s){g.fillRect(s.x,s.y,s.w,1.5)});
   obs.forEach(obstacle);
   hero();
-  var hi=Math.max(best,scores.length?scores[0].s:0);
+  var hi=Math.max(best,scores.length?scores[0].s:0,board&&board.length?board[0].s:0);
   label((hi?'HI '+pad(hi)+' m   ':'')+pad(score())+' m',W-14,24,15,'right');
   // part of the top bar, on its own row so it never meets the score on a narrow screen; 100 m is about 4 s
   if((state==='run'||state==='paused')&&score()>=1000&&score()<1100){
@@ -388,7 +405,7 @@ function loop(t){
   for(var n=Math.ceil(dt/0.008),i=0;i<n;i++)update(dt/n);
   draw();requestAnimationFrame(loop);
 }
-reset();resize();requestAnimationFrame(loop);
+reset();resize();loadBoard();requestAnimationFrame(loop);
 })();
 </script>
 </body>

@@ -1,0 +1,162 @@
+'use strict';
+// The score API: GET /api/scores, POST /api/run, POST /api/scores. Nothing the
+// browser sends can be trusted, because the game runs on the player's machine,
+// so a score is only accepted with a run token from the server and only if the
+// distance is physically possible in the time since that token was issued.
+// This stops absurd scores, not a patient cheater: someone who waits out the
+// real time can still post a high one.
+const crypto = require('crypto');
+
+// Fastest possible run. In index.html speed starts at 290 px/s (reset), grows
+// 7 px/s every second and stops at 1100 (update); the score is distance / 25.
+// Change these together with the game: they are the same numbers.
+const V0 = 290;
+const ACCEL = 7;
+const VMAX = 1100;
+const PX_PER_POINT = 25;
+const T_CAP = (VMAX - V0) / ACCEL; // about 116 s to reach top speed
+
+function maxScore(seconds) {
+  const t = Math.max(0, seconds);
+  const d =
+    t <= T_CAP
+      ? V0 * t + (ACCEL * t * t) / 2
+      : V0 * T_CAP + (ACCEL * T_CAP * T_CAP) / 2 + VMAX * (t - T_CAP);
+  return Math.floor(d / PX_PER_POINT);
+}
+
+// 2% plus 10 points of slack covers rounding and the round trip, nothing more.
+const plausible = (score, seconds) => score <= Math.ceil(maxScore(seconds) * 1.02) + 10;
+
+const TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // longer than anyone plays one run
+
+// A floor, not a guarantee: the game checks these too, for instant feedback.
+// Spaces are dropped before comparing, so "P U T" and "PUT" are the same.
+const BLOCKED = new Set([
+  'CUS', 'PUT', 'FDP', 'PQP', 'CRL', 'FDX', 'FUK', 'FUC', 'KKK', 'NAZ',
+  'CU', 'PAU', 'PIC', 'CUM', 'ASS', 'TIT', 'FAG', 'KYS', 'NIG',
+]);
+const goodInitials = (n) =>
+  typeof n === 'string' && /^[A-Z ]{3}$/.test(n) && n.trim() !== '' && !BLOCKED.has(n.replace(/ /g, ''));
+
+// Limits per client address, in memory. Behind Cloudflare the address is the
+// CF-Connecting-IP header, which Cloudflare overwrites on every request.
+const LIMITS = { read: [60, 60_000], run: [60, 600_000], post: [20, 600_000] };
+
+function createApi({ db, secret, now = Date.now }) {
+  const key = secret || crypto.randomBytes(32);
+  const spent = new Map(); // token nonce -> expiry, so a token buys one score
+  const hits = new Map(); // `${bucket}:${ip}` -> request times
+
+  const sign = (text) => crypto.createHmac('sha256', key).update(text).digest('base64url');
+
+  const limited = (bucket, ip) => {
+    const [max, windowMs] = LIMITS[bucket];
+    const k = bucket + ':' + ip;
+    const t = now();
+    const recent = (hits.get(k) || []).filter((x) => t - x < windowMs);
+    recent.push(t);
+    hits.set(k, recent);
+    return recent.length > max;
+  };
+
+  const purge = setInterval(() => {
+    const t = now();
+    for (const [k, list] of hits) {
+      const [, windowMs] = LIMITS[k.split(':')[0]];
+      if (!list.some((x) => t - x < windowMs)) hits.delete(k);
+    }
+    for (const [n, expiry] of spent) if (expiry < t) spent.delete(n);
+  }, 60_000);
+  purge.unref();
+
+  const send = (res, status, body) => {
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end(JSON.stringify(body));
+  };
+
+  const readJson = (req) =>
+    new Promise((resolve, reject) => {
+      let size = 0;
+      const chunks = [];
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 2048) {
+          reject(Object.assign(new Error('too large'), { status: 413 }));
+          req.destroy();
+        } else chunks.push(c);
+      });
+      req.on('end', () => {
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}'));
+        } catch {
+          reject(Object.assign(new Error('bad json'), { status: 400 }));
+        }
+      });
+      req.on('error', reject);
+    });
+
+  const clientIp = (req) =>
+    req.headers['cf-connecting-ip'] ||
+    String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+    req.socket.remoteAddress ||
+    'unknown';
+
+  // Returns true when it answered the request.
+  return async function handle(req, res, path) {
+    if (!path.startsWith('/api/')) return false;
+    try {
+      if (!db) return send(res, 503, { error: 'no database' }), true;
+      const ip = clientIp(req);
+
+      if (path === '/api/scores' && req.method === 'GET') {
+        if (limited('read', ip)) return send(res, 429, { error: 'slow down' }), true;
+        return send(res, 200, { board: await db.top() }), true;
+      }
+
+      if (path === '/api/run' && req.method === 'POST') {
+        if (limited('run', ip)) return send(res, 429, { error: 'slow down' }), true;
+        const iat = now();
+        const nonce = crypto.randomBytes(9).toString('base64url');
+        const body = `${iat}.${nonce}`;
+        return send(res, 200, { token: `${body}.${sign(body)}` }), true;
+      }
+
+      if (path === '/api/scores' && req.method === 'POST') {
+        if (limited('post', ip)) return send(res, 429, { error: 'slow down' }), true;
+        const { token, n, s } = await readJson(req);
+        if (!goodInitials(n)) return send(res, 422, { error: 'initials' }), true;
+        if (!Number.isInteger(s) || s < 1 || s > 1_000_000) {
+          return send(res, 422, { error: 'score' }), true;
+        }
+        const [iat, nonce, sig] = String(token).split('.');
+        const given = Buffer.from(String(sig));
+        const wanted = Buffer.from(sign(`${iat}.${nonce}`));
+        if (given.length !== wanted.length || !crypto.timingSafeEqual(given, wanted)) {
+          return send(res, 403, { error: 'token' }), true;
+        }
+        const age = now() - Number(iat);
+        if (!(age >= 0) || age > TOKEN_TTL_MS || spent.has(nonce)) {
+          return send(res, 403, { error: 'token' }), true;
+        }
+        if (!plausible(s, age / 1000)) return send(res, 422, { error: 'score' }), true;
+        // Spent only now, so a refused try (say blocked initials) can be corrected.
+        // The set lives in memory: a restart forgets it, which is acceptable
+        // for a few seconds of replay inside the two-hour window.
+        spent.set(nonce, Number(iat) + TOKEN_TTL_MS);
+        return send(res, 200, await db.submit(n, s)), true;
+      }
+
+      return send(res, 404, { error: 'not found' }), true;
+    } catch (err) {
+      if (err.status) return send(res, err.status, { error: err.message }), true;
+      console.error('scores api:', err);
+      return send(res, 500, { error: 'server' }), true;
+    }
+  };
+}
+
+module.exports = { createApi, maxScore, plausible, goodInitials };

@@ -63,7 +63,7 @@ dependencies and no version. Git history is the record.
 
 ## Hosting
 
-Railway runs `server.js`, which serves `index.html` and nothing else. The
+Railway runs `server.js`, which serves `index.html` and the score API. The
 service deploys from `main`, so only a release publishes. Address:
 https://jogar.deficientezinho.pt/sem-travoes. A Cloudflare Worker named `jogar`
 (not in this repo, it serves all the games) owns jogar.deficientezinho.pt and
@@ -71,16 +71,41 @@ forwards each `/<game>` path to that game's Railway service, taking the prefix
 off. Railway cannot split one domain by path, which is why the Worker exists. The
 service therefore uses its generated `*.up.railway.app` domain, not a custom
 domain, and a new game is one more line in the Worker's `GAMES` list. Links in
-the page must stay relative (SEMTR-4's API too: `api/scores`, never
-`/api/scores`), and every `localStorage` key keeps the `wheelrun-` prefix,
+the page must stay relative (the API too: `api/scores`, never `/api/scores`),
+and every `localStorage` key keeps the `wheelrun-` prefix,
 because all the games share one browser origin. Playing the game
 locally still needs no server: open `index.html`. To check the server, run
 `PORT=4123 node server.js` and open `localhost:4123`.
 
+## High scores
+
+The shared top 10 lives in Postgres, in the `sem_travoes` schema (table
+`scores`: initials, score, date). Every game on the same Postgres gets its own
+schema. The database is one Railway service, `games-db`, in the same Railway
+project as this service and the website. Settings, all in Railway and never in
+git:
+
+- `DATABASE_URL`: a reference to the `DATABASE_URL` of `games-db`, so it follows
+  the password. Without it the API answers 503 and the game keeps its local table.
+- `SCORES_SECRET`: any long random string, signs the run tokens. Without it
+  tokens die whenever the service restarts, which only costs the score of a run
+  in progress.
+
+`db.js` creates the schema and table on start (`IF NOT EXISTS`), so there is
+nothing to run by hand. Only the top 10 is stored: a score that does not make it
+is never written. `scores.js` holds the rules, and its speed numbers (290, +7
+per second, 1100, 25 px per point) are copies of the ones in `index.html`: change
+them together. A score needs a run token (`POST api/run` when the run starts)
+and must be possible in the time since: this stops invented scores, not someone
+who plays or waits out the real time. To remove a score by hand, run
+`DELETE FROM sem_travoes.scores WHERE id = <n>` in Railway's Data tab.
+
 ## Tests
 
 No automated suite. Open `index.html` and play the change: start, hop, crash,
-enter initials. There is no test level (SEMTR-2 removed it, so players cannot fake
+enter initials. A change to the score API needs a database: `pg-mem` (an in-memory
+Postgres, install it outside this repo) was how SEMTR-4 was checked, and its
+strict mode has to be off for the `CHECK` constraint. There is no test level (SEMTR-2 removed it, so players cannot fake
 a score): to reach a late stage, temporarily raise the starting `dist` and `speed`
 in `reset()` and put them back before committing. A change to
 jumps, speed or obstacle sizes must leave every obstacle passable at the top

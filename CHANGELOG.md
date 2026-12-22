@@ -8,6 +8,13 @@ does now, not how it was built.
 ### Added
 
 - The browser tab shows Deficientezinho's head as the game's icon.
+- The top 10 is shared by everybody who plays online. Offline, or when the
+  server can't be reached, the game keeps showing the table saved in the
+  browser.
+
+### Changed
+
+- Initials must be three letters or spaces, and offensive ones are refused.
 
 Open work is listed in [TODO.md](TODO.md).
 

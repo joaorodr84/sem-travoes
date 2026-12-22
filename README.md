@@ -25,6 +25,9 @@ favicon has to be pasted there too.
 On the initials screen: type, or use the arrows (or tap the triangles), then
 `Enter` or **OK**.
 
+Online, the top 10 is shared by everyone. Offline, or opened as a file, the game
+keeps a top 10 in the browser instead.
+
 ## The run
 
 | From | What happens |
