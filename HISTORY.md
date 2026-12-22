@@ -68,3 +68,16 @@ on Railway.*
 
 - The logo is the game's own character, without a word mark; the favicon is just
   his head, with a simpler drawing at 16 px.
+
+## Era 4: Fairer pigeons
+
+*In plain words: only the pigeons that drop a poop, and the high ones that just
+pass, fly faster than the street.*
+
+- Every pigeon used to fly at 1.4x the street speed. Now only the high ones keep
+  that factor, because the poop mechanic relies on the faster bird leaving the
+  poop behind; low and middle pigeons move at street speed.
+- The middle pigeon (top at 44, needs y>=42, about 0.45 s in the air, so 496 px
+  at the top speed of 1100 against 82 px to clear) stays passable at the top
+  speed and at the speed where pigeons first appear (score 450).
+- Checked: the script parses. Not yet checked: play in a browser.

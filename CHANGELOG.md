@@ -15,6 +15,8 @@ does now, not how it was built.
 ### Changed
 
 - Initials must be three letters or spaces, and offensive ones are refused.
+- Only the high pigeons fly faster than the street. The low and middle ones now
+  move at street speed, like the other obstacles.
 
 Open work is listed in [TODO.md](TODO.md).
 

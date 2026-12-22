@@ -141,15 +141,19 @@ function spawn(){
   obs.push(o);var ow=o.w;
   gap=ow+speed*(0.85+Math.random()*0.75)+extra;
 }
-/* Every pigeon flies PIGEON times faster than the street, at one of three heights; it starts
-   further off so that it still arrives on schedule. Some high ones drop a poop: you pass
-   under the bird, then hop the poop, which the faster bird leaves `lead` behind it */
+/* A pigeon flies at one of three heights. Only the high ones are faster than the street
+   (PIGEON times): they start further off so that they still arrive on schedule, and some
+   drop a poop, which the faster bird leaves `lead` behind it: you pass under the bird,
+   then hop the poop. The low and middle ones move with the street, like any other obstacle.
+   The middle one (top at 44) needs y>=42, about 0.45 s in the air, which is 496 px at the
+   top speed of 1100 against the 82 px it has to be cleared over, so it stays passable. */
 var PIGEON=1.4;
 function pigeon(o){
-  o.f=PIGEON;o.x=PX+(W+20-PX)*o.f;
   // of every 100: 33 low, 33 middle, 20 high that just pass and 14 high that drop
   var r=Math.random();
   o.b=r<0.33?4:r<0.66?26:100;
+  if(r<0.66)return 0;
+  o.f=PIGEON;o.x=PX+(W+20-PX)*o.f;
   if(r<0.86)return 0;
   var D=(W-PX)*0.95;
   o.drop=PX+D;
