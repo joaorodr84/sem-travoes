@@ -343,3 +343,21 @@ The first seasonal theme, on the system from SEMTR-37. Window: 1 December to
 - **Timing:** it is 22 December 2026. If it should be live this year, build a
   small version first (hat, snow, jingle) and release it, since only a release
   deploys; otherwise it waits for next December.
+
+## [P2] SEMTR-39: Store more about each score
+
+Today `sem_travoes.scores` has `initials`, `score` and `created_at`, so a strange
+score says nothing about where it came from.
+
+- New columns, all allowed to be empty (older rows have none): `country` (two
+  letters, from Cloudflare's `CF-IPCountry` header), `ip`, and `duration_s`, the
+  seconds between the start of the run and the post, measured by the server.
+  `created_at` already is the time of the score.
+- Everything comes from the server's side of the request, never from the body.
+- **An IP address is personal data (GDPR).** It is there to tell who is behind a
+  fake score, so it does not need to last: erase it after 30 days, never send it
+  to the browser, never log it, and tell players in a short notice in the game.
+- The API answers stay as they are: initials, score and date.
+- Only the top 10 is stored, so only those scores get the extra fields.
+- Check with `pg-mem`: an old table gets the columns, the fields are filled in,
+  and an old address is erased while the score stays.

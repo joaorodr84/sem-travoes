@@ -3,7 +3,7 @@
 Every task carries an ID of the form `SEMTR-<n>`. IDs are assigned once, never
 reused, and never renumbered.
 
-**Next ID to assign: `SEMTR-39`**
+**Next ID to assign: `SEMTR-40`**
 
 ## Open
 
@@ -31,6 +31,7 @@ reused, and never renumbered.
 | SEMTR-36 | Weekly special course | open | |
 | SEMTR-37 | Seasonal theme system | open | |
 | SEMTR-38 | Christmas theme | open | |
+| SEMTR-39 | Store more about each score: country, IP address and run time | open | |
 
 ## Done
 
