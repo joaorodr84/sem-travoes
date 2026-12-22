@@ -113,3 +113,8 @@ turn them off.*
 - SEMTR-14 removed the landing sound again: the owner listened to it and did not
   like it, so the `land` entry and its call are gone and the hop on a held key
   is unchanged. Checked with the same headless harness; not judged by ear.
+- SEMTR-15 moved the sound switch from an HTML button under the game onto the
+  canvas as a speaker icon in the top left corner (two sound waves when on, an X
+  when muted, drawn in the game's ink so it follows night mode). A tap on its
+  56 x 40 px area only toggles the sound, in every state; `M` still works. Checked
+  with the same headless harness; the look and position are not yet judged by eye.

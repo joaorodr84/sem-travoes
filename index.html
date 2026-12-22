@@ -24,7 +24,7 @@ p{margin:16px;text-align:center;opacity:.6}
 </head>
 <body>
 <canvas id="c" aria-label="Jogo de corrida em cadeira de rodas"></canvas>
-<div><button id="lang" type="button">English</button> <button id="snd" type="button">Desligar som</button></div>
+<div><button id="lang" type="button">English</button></div>
 <p id="help">Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som</p>
 <script>
 (function(){
@@ -157,7 +157,6 @@ function reset(){
 var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
     help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som',
-    soundOff:'Desligar som',soundOn:'Ligar som',
     title:'SEM TRAVÕES',start:'CARREGA EM ESPAÇO OU TOCA',paused:'EM PAUSA',over:'F I M   D O   J O G O',
     double:'SALTO DUPLO DISPONÍVEL',doubleHow:'carrega outra vez no ar',
     newHigh:'NOVO RECORDE',pick:'ESCOLHE OUTRAS LETRAS',howType:'escreve, ou toca nas setas',
@@ -165,7 +164,6 @@ var TEXT={
     phrases:['COITADINHO!','ÉS UM EXEMPLO!','PRECISAS DE AJUDA?','QUE GUERREIRO!','FOI ACIDENTE?','MAL EMPREGADO, É TÃO LINDO!']},
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
     help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound',
-    soundOff:'Sound off',soundOn:'Sound on',
     title:'NO BRAKES',start:'PRESS SPACE OR TAP',paused:'PAUSED',over:'G A M E   O V E R',
     double:'DOUBLE HOP UNLOCKED',doubleHow:'press again in the air',
     newHigh:'NEW HIGH SCORE',pick:'PICK OTHER LETTERS',howType:'type, or tap the arrows',
@@ -398,10 +396,22 @@ function drawTable(){
   if(!mine)label(L.yours+' '+pad(score())+' m',W/2,236,13);
   label(L.play,W/2,266,13);
 }
+/* The sound switch: a speaker in the top left corner, drawn with the game and not an HTML button
+   so that it is on the screen where the player is looking. SPK is the area that reacts to a tap,
+   40 px high so a thumb can hit it; the icon itself is 30 x 20. */
+var SPK={x:8,y:4,w:56,h:40};
+function speaker(){
+  var x=SPK.x+8,yy=SPK.y+10;
+  path([x,yy+7,x+6,yy+7,x+14,yy,x+14,yy+20,x+6,yy+13,x,yy+13],1,ink,true);
+  g.strokeStyle=ink;g.lineWidth=2;
+  if(muted){path([x+19,yy+6,x+29,yy+14],2);path([x+29,yy+6,x+19,yy+14],2)}
+  else{[6,11].forEach(function(r){g.beginPath();g.arc(x+14,yy+10,r,-0.85,0.85);g.stroke()})}
+}
 function draw(){
   colors();
   g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,W,H);
   g.lineCap='round';
+  speaker();
   if(state==='enter'||state==='table'){g.translate(0,25);return state==='enter'?drawEntry():drawTable()}
   clouds.forEach(function(c){
     g.strokeStyle=soft;g.lineWidth=1.5;g.beginPath();
@@ -443,19 +453,16 @@ addEventListener('keydown',function(e){
   if(e.code==='KeyP'){if(state==='run')state='paused';else if(state==='paused')state='run'}
 });
 addEventListener('keyup',release);
-var lb=document.getElementById('lang'),sb=document.getElementById('snd');
+var lb=document.getElementById('lang');
 function words(){
   L=TEXT[lang];document.documentElement.lang=L.html;cv.setAttribute('aria-label',L.canvas);
-  lb.textContent=L.other;sb.textContent=muted?L.soundOn:L.soundOff;
+  lb.textContent=L.other;
   document.getElementById('help').textContent=L.help;
 }
 function setMuted(m){
   muted=m;try{localStorage.setItem('wheelrun-muted',m?'1':'0')}catch(e){}
-  words();
   if(!m){audio();snd.hop()} // a blip to show it is back on
 }
-sb.addEventListener('pointerdown',function(e){e.stopPropagation()});
-sb.addEventListener('click',function(){sb.blur();setMuted(!muted)});
 lb.addEventListener('pointerdown',function(e){e.stopPropagation()});
 lb.addEventListener('click',function(){
   lang=lang==='pt'?'en':'pt';try{localStorage.setItem('wheelrun-lang',lang)}catch(e){}
@@ -464,7 +471,10 @@ lb.addEventListener('click',function(){
 words();
 addEventListener('pointerdown',function(e){
   e.preventDefault();
-  if(state==='enter'){var r=cv.getBoundingClientRect();tapEntry((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H-25);return}
+  var r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,py=(e.clientY-r.top)/r.height*H;
+  // the speaker sits on the canvas, so it is tested here; a tap on it must not also hop
+  if(px>=SPK.x&&px<SPK.x+SPK.w&&py>=SPK.y&&py<SPK.y+SPK.h){audio();setMuted(!muted);return}
+  if(state==='enter'){tapEntry(px,py-25);return}
   press();
 });
 addEventListener('pointerup',release);addEventListener('pointercancel',release);

@@ -21,7 +21,7 @@ favicon has to be pasted there too.
 | `Space` / `↑` / `Enter` / tap | Hop (hold for a higher hop) |
 | Same again in mid-air | Second hop, from 1000 m |
 | `P` | Pause |
-| `M` | Sound on or off (also the button under the game) |
+| `M` | Sound on or off (also the speaker in the top left corner: click or tap it) |
 
 On the initials screen: type, or use the arrows (or tap the triangles), then
 `Enter` or **OK**.

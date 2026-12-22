@@ -11,7 +11,7 @@ does now, not how it was built.
 - The top 10 is shared by everybody who plays online. Offline, or when the
   server can't be reached, the game keeps showing the table saved in the
   browser.
-- The game has sound. The M key or a button under the game mutes it, and the
+- The game has sound. The M key or the speaker in the top left corner of the screen mutes it, and the
   choice is remembered. There are sounds for:
   - the hop (including the automatic hop when the key is held down), the double
     hop;
