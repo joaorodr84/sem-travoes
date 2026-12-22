@@ -1,6 +1,6 @@
 # Building Sem Travões
 
-**Project report · 21 December 2026**
+**Project report · 22 December 2026**
 
 This is not [CHANGELOG.md](CHANGELOG.md): it is the engineering story, grouped
 by era.
@@ -81,3 +81,24 @@ pass, fly faster than the street.*
   at the top speed of 1100 against 82 px to clear) stays passable at the top
   speed and at the speed where pigeons first appear (score 450).
 - Checked: the script parses. Not yet checked: play in a browser.
+
+## Era 5: Sound
+
+*In plain words: the game, which was silent, gets sound effects and a way to
+turn them off.*
+
+- The sound is synthesized with the Web Audio API inside `index.html` (`audio()`,
+  `tone()` and a `snd` table) instead of sound files, so the game stays one file
+  with nothing to load or host. The `AudioContext` is created in `press()`
+  because browsers refuse audio before a gesture. The master gain is 0.18 so it
+  is quiet at work.
+- The first sound is the hop: a 120 ms square blip sliding from 330 to 660 Hz,
+  also played on the automatic re-hop when the key is held at landing.
+- Mute is the `M` key and a button under the game (Portuguese and English
+  labels), saved under `wheelrun-muted`.
+- Rejected: sound files (loading, hosting) and a music loop (it fights with the
+  effects and is annoying in an endless runner).
+- Checked with a headless harness that stubs the DOM and a recording
+  `AudioContext`: the hop makes one oscillator, `M` mutes and saves `1`,
+  unmuting plays a blip and saves `0`, and hopping while muted makes none. Not
+  yet checked by ear in a real browser.

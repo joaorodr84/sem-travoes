@@ -111,6 +111,13 @@ in `reset()` and put them back before committing. A change to
 jumps, speed or obstacle sizes must leave every obstacle passable at the top
 speed (1100) and at the speed where it first appears.
 
+## Sound
+
+No sound files: `index.html` synthesizes every sound with the Web Audio API (`tone()`
+and the `snd` table), so the game stays one file. The context is created in
+`press()` because browsers refuse audio before a gesture. The master gain is
+0.18 on purpose: people play at work. Mute is saved under `wheelrun-muted`.
+
 ## Comments
 
 Comments record *why* and the numbers behind a decision, not a restatement of

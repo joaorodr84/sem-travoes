@@ -24,8 +24,8 @@ p{margin:16px;text-align:center;opacity:.6}
 </head>
 <body>
 <canvas id="c" aria-label="Jogo de corrida em cadeira de rodas"></canvas>
-<div><button id="lang" type="button">English</button></div>
-<p id="help">Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa</p>
+<div><button id="lang" type="button">English</button> <button id="snd" type="button">Desligar som</button></div>
+<p id="help">Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som</p>
 <script>
 (function(){
 'use strict';
@@ -34,6 +34,33 @@ var H=340,W=800,GY=295,PX=70,TAU=Math.PI*2;
 var V0=680,GRAV=2300,k=1;
 var state='ready',y,vy,held=false,speed,dist,obs,gap,clock=0,rot=0,overAt=0,best=0,specks=[],clouds=[],night=0,used=false,after=0;
 try{best=+localStorage.getItem('wheelrun-best')||0}catch(e){}
+
+/* ---- sound ----
+   Every sound is made on the spot with the Web Audio API: no files to load and nothing to
+   host, which keeps the game one file. Short square-wave blips, in the spirit of the dinosaur
+   game. Browsers only start audio after a gesture, so the context is created in press(). The
+   master level is low on purpose: people play this at work. The choice to mute is saved. */
+var ac=null,master=null,muted=false;
+try{muted=localStorage.getItem('wheelrun-muted')==='1'}catch(e){}
+function audio(){
+  if(!ac){
+    var C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return;
+    try{ac=new C();master=ac.createGain();master.gain.value=0.18;master.connect(ac.destination)}catch(e){ac=null;return}
+  }
+  if(ac.state==='suspended')ac.resume();
+}
+// one note: slides from f0 to f1 Hz over len seconds, starting "at" seconds from now
+function tone(f0,f1,len,type,vol,at){
+  if(muted||!ac)return;
+  var t=ac.currentTime+(at||0),o=ac.createOscillator(),v=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);
+  v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(0.001,t+len);
+  o.connect(v);v.connect(master);o.start(t);o.stop(t+len+0.02);
+}
+var snd={
+  hop:function(){tone(330,660,0.12,'square',0.5)}
+};
 
 /* ---- high scores ----
    The shared top 10 lives on the server (SEMTR-4). The browser keeps its own
@@ -101,14 +128,16 @@ function reset(){
    people say, shown on the game over screen where there is time to read it; same order in both */
 var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
-    help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa',
+    help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som',
+    soundOff:'Desligar som',soundOn:'Ligar som',
     title:'SEM TRAVÕES',start:'CARREGA EM ESPAÇO OU TOCA',paused:'EM PAUSA',over:'F I M   D O   J O G O',
     double:'SALTO DUPLO DISPONÍVEL',doubleHow:'carrega outra vez no ar',
     newHigh:'NOVO RECORDE',pick:'ESCOLHE OUTRAS LETRAS',howType:'escreve, ou toca nas setas',
     table:'RECORDES',yours:'A TUA PONTUAÇÃO',play:'ESPAÇO OU TOQUE PARA JOGAR OUTRA VEZ',
     phrases:['COITADINHO!','ÉS UM EXEMPLO!','PRECISAS DE AJUDA?','QUE GUERREIRO!','FOI ACIDENTE?','MAL EMPREGADO, É TÃO LINDO!']},
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
-    help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause',
+    help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound',
+    soundOff:'Sound off',soundOn:'Sound on',
     title:'NO BRAKES',start:'PRESS SPACE OR TAP',paused:'PAUSED',over:'G A M E   O V E R',
     double:'DOUBLE HOP UNLOCKED',doubleHow:'press again in the air',
     newHigh:'NEW HIGH SCORE',pick:'PICK OTHER LETTERS',howType:'type, or tap the arrows',
@@ -163,12 +192,13 @@ var said=-1;
 function score(){return Math.floor(dist/25)}
 
 function press(){
+  audio();
   if(state==='over'||state==='enter')return;
   if(state==='table'){if(clock-tableAt<0.6)return;reset();state='run';newRun();return}
   if(state==='paused'){state='run';return}
   if(state==='ready'){state='run';newRun()}
   held=true;
-  if(y===0){vy=V0;used=false}
+  if(y===0){vy=V0;used=false;snd.hop()}
   else if(!used&&score()>=1000){vy=V0;used=true}
 }
 function release(){held=false}
@@ -191,7 +221,7 @@ function update(dt){
   if(y>0||vy>0){
     vy-=GRAV*(vy>0&&!held?2.2:1)*dt;
     y+=vy*dt;
-    if(y<=0){y=0;vy=0;used=false;if(held)vy=V0}
+    if(y<=0){y=0;vy=0;used=false;if(held){vy=V0;snd.hop()}}
   }
   gap-=speed*dt;
   if(gap<=0)spawn();
@@ -378,15 +408,23 @@ addEventListener('keydown',function(e){
     return;
   }
   if(['Space','Numpad0','ArrowUp','Enter','NumpadEnter'].indexOf(e.code)>=0){e.preventDefault();if(!e.repeat)press()}
+  if(e.code==='KeyM'&&!e.repeat)setMuted(!muted);
   if(e.code==='KeyP'){if(state==='run')state='paused';else if(state==='paused')state='run'}
 });
 addEventListener('keyup',release);
-var lb=document.getElementById('lang');
+var lb=document.getElementById('lang'),sb=document.getElementById('snd');
 function words(){
   L=TEXT[lang];document.documentElement.lang=L.html;cv.setAttribute('aria-label',L.canvas);
-  lb.textContent=L.other;
+  lb.textContent=L.other;sb.textContent=muted?L.soundOn:L.soundOff;
   document.getElementById('help').textContent=L.help;
 }
+function setMuted(m){
+  muted=m;try{localStorage.setItem('wheelrun-muted',m?'1':'0')}catch(e){}
+  words();
+  if(!m){audio();snd.hop()} // a blip to show it is back on
+}
+sb.addEventListener('pointerdown',function(e){e.stopPropagation()});
+sb.addEventListener('click',function(){sb.blur();setMuted(!muted)});
 lb.addEventListener('pointerdown',function(e){e.stopPropagation()});
 lb.addEventListener('click',function(){
   lang=lang==='pt'?'en':'pt';try{localStorage.setItem('wheelrun-lang',lang)}catch(e){}

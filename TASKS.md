@@ -3,7 +3,7 @@
 Every task carries an ID of the form `SEMTR-<n>`. IDs are assigned once, never
 reused, and never renumbered.
 
-**Next ID to assign: `SEMTR-12`**
+**Next ID to assign: `SEMTR-13`**
 
 ## Open
 
@@ -14,6 +14,7 @@ reused, and never renumbered.
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-12 | Add a sound engine with mute, and the hop sound | done | 2026-12-22 |
 | SEMTR-11 | Only the high pigeons fly faster than the street | done | 2026-12-22 |
 | SEMTR-4 | Shared high scores in a database | done | 2026-12-22 |
 | SEMTR-10 | Add the logos and the favicon | done | 2026-12-22 |

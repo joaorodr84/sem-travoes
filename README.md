@@ -21,12 +21,19 @@ favicon has to be pasted there too.
 | `Space` / `↑` / `Enter` / tap | Hop (hold for a higher hop) |
 | Same again in mid-air | Second hop, from 1000 m |
 | `P` | Pause |
+| `M` | Sound on or off (also the button under the game) |
 
 On the initials screen: type, or use the arrows (or tap the triangles), then
 `Enter` or **OK**.
 
 Online, the top 10 is shared by everyone. Offline, or opened as a file, the game
 keeps a top 10 in the browser instead.
+
+## Sound
+
+Every sound is made in the browser with the Web Audio API, so there are no sound
+files. The game is quiet until the first hop, because browsers only allow sound
+after a key press or a tap. The choice to mute is remembered.
 
 ## The run
 
