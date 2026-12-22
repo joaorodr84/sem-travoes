@@ -46,3 +46,10 @@ on Railway.*
 - The address became https://jogar.deficientezinho.pt/sem-travoes, served
   through a Cloudflare Worker named `jogar` that forwards each `/<game>` path to
   that game's Railway service.
+
+## Era 3: A face for the game
+
+*In plain words: the game gets a logo and a browser tab icon.*
+
+- The logo is the game's own character, without a word mark; the favicon is just
+  his head, with a simpler drawing at 16 px.

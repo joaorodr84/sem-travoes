@@ -7,6 +7,13 @@ game.
 **Play:** open `index.html` in a browser. No install, no build step. Online:
 https://jogar.deficientezinho.pt/sem-travoes
 
+## Logo and favicon
+
+In [brand/](brand): the logo in four versions (grey on light, inverted, grey and
+white on transparent) as SVG and 1024 px PNG, and the favicon. The 16 px favicon
+is a simpler drawing. `index.html` carries the 16 and 32 px PNGs inline, so a new
+favicon has to be pasted there too.
+
 ## Controls
 
 | Input | Action |

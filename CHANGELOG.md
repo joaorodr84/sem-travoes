@@ -5,6 +5,10 @@ does now, not how it was built.
 
 ## [Unreleased]
 
+### Added
+
+- The browser tab shows Deficientezinho's head as the game's icon.
+
 Open work is listed in [TODO.md](TODO.md).
 
 ## 2026-12-21

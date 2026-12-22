@@ -3,7 +3,7 @@
 Every task carries an ID of the form `SEMTR-<n>`. IDs are assigned once, never
 reused, and never renumbered.
 
-**Next ID to assign: `SEMTR-10`**
+**Next ID to assign: `SEMTR-11`**
 
 ## Open
 
@@ -15,6 +15,7 @@ reused, and never renumbered.
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-10 | Add the logos and the favicon | done | 2026-12-22 |
 | SEMTR-9 | Point the docs at the jogar.deficientezinho.pt/sem-travoes address | done | 2026-12-22 |
 | SEMTR-3 | Host the game | done | 2026-12-21 |
 | SEMTR-2 | Remove the test level and other test leftovers | done | 2026-12-21 |
