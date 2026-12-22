@@ -145,6 +145,18 @@ and the `snd` table), so the game stays one file. The context is created in
 `press()` because browsers refuse audio before a gesture. The master gain is
 0.18 on purpose: people play at work. Mute is saved under `wheelrun-muted`.
 
+## Screens and buttons
+
+Everything that moves is drawn on the canvas. Everything that is pressed is an
+HTML button: the row under the game, the options `<dialog>`, and one invisible
+button over each icon in the corner. That gives keyboard, focus and screen readers
+for free, so a new control is a button too. New texts go in `TEXT`, in both
+languages. A new sound needs a caption (`PLACE` and `heard`), and anything new that
+moves must stand still when `opt.calm` is on.
+
+Two copies of the rules exist on purpose: an assisted run (`easy`) never talks to
+the server, because `scores.js` assumes the normal speeds.
+
 ## Comments
 
 Comments record *why* and the numbers behind a decision, not a restatement of

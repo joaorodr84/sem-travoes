@@ -20,9 +20,16 @@ favicon has to be pasted there too.
 | --- | --- |
 | `Space` / `↑` / `Enter` / tap | Hop (hold for a higher hop) |
 | Same again in mid-air | Second hop, from 1000 m |
-| `P` | Pause |
+| `P`, or the pause icon | Pause; resuming counts 3, 2, 1 |
 | `M` | Sound on or off (also the speaker in the top left corner: click or tap it) |
 | `C` | High contrast on or off (also the half-filled circle next to the speaker) |
+
+A controller works too: any face button hops, a middle button pauses, and the
+d-pad picks the initials.
+
+**Opções / Options**, under the game: assist mode (half the top speed, scores stay
+on the device), a hop that is always high, less motion, captions for the sounds,
+your own keys and the seasonal theme.
 
 On the initials screen: type, or use the arrows (or tap the triangles), then
 `Enter` or **OK**.

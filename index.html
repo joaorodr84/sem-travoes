@@ -18,16 +18,34 @@
    clouds and ground specks, goes from about 2:1 to 7:1 so a low-vision player can see them. */
 :root[data-contrast]{--bg:#ffffff;--ink:#000000;--soft:#595959}
 @media (prefers-color-scheme:dark){:root[data-contrast]{--bg:#000000;--ink:#ffffff;--soft:#b3b3b3}}
+html,body{overscroll-behavior:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,Consolas,monospace}
-body{display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
-canvas{width:min(100%,900px,calc((100vh - 110px)*2.35));aspect-ratio:var(--ar,800/340);display:block}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#stage{position:relative;width:min(100%,900px,calc((100vh - 110px)*2.35))}
+canvas{width:100%;aspect-ratio:var(--ar,800/340);display:block}
+/* the icons are drawn on the canvas; these are what a thumb, Tab and a screen reader find there */
+#stage button{position:absolute;top:0;margin:0;padding:0;border:0;min-width:44px;min-height:44px}
+#stage button:focus-visible{outline-offset:-5px}
+.quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+dialog{background:var(--bk,var(--bg));color:var(--fg,var(--ink));border:2px solid;border-radius:12px;padding:18px 20px;width:min(560px,calc(100vw - 72px));max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;cursor:auto;line-height:1.45}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin:0 0 12px;font-size:18px}
+dialog p{margin:12px 0;text-align:left;opacity:1}
+dialog label,dialog .row{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:9px 0;border-top:1px solid var(--soft)}
+dialog label{cursor:pointer}
+dialog .what{flex:1;text-align:left}dialog small{display:block;font-size:12px}
+dialog input{color:inherit;background:none;appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;margin:0;border:2px solid;border-radius:5px;font:bold 18px/20px system-ui,sans-serif;text-align:center}
+dialog input:checked{background:var(--fg,var(--ink))}dialog input:checked::after{content:'✓';color:var(--bk,var(--bg))}
+dialog button,dialog select{margin:0;font:inherit;color:inherit;background:var(--bk,var(--bg));border:2px solid;border-radius:8px;padding:8px 12px;min-height:40px}
+dialog :focus-visible{outline:3px solid currentColor;outline-offset:3px}
+dialog table{width:100%;border-collapse:collapse}dialog td,dialog th{padding:7px 0;border-top:1px solid var(--soft);text-align:left;font-weight:normal;vertical-align:top}dialog td:last-child{text-align:right;padding-left:12px}
 button{margin-top:10px;font:inherit;color:inherit;background:none;border:2px solid currentColor;border-radius:8px;padding:8px 14px;cursor:pointer}
 div{text-align:center}
 #ui{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-content:flex-start;margin-top:10px;min-height:38px}
 #ui button{margin:0}
 #ui [hidden]{display:none}
 #modes{display:contents}
-button[aria-pressed="true"]{background:var(--fg,var(--ink));color:var(--bk,var(--bg));border-color:var(--fg,var(--ink))}
+#ui button[aria-pressed="true"]{background:var(--fg,var(--ink));color:var(--bk,var(--bg));border-color:var(--fg,var(--ink))}
 button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 /* the row wraps here, so keep the room for it: the game must not jump when a button appears */
 @media (max-width:920px){#ui{min-height:84px}}
@@ -37,13 +55,17 @@ p{margin:16px;text-align:center;opacity:.6}
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Jogo de corrida em cadeira de rodas"></canvas>
+<div id="stage"><canvas id="c" role="img" aria-label="Jogo de corrida em cadeira de rodas"></canvas>
+<button id="spk" type="button"></button><button id="con" type="button"></button><button id="pau" type="button" hidden></button></div>
+<div id="live" class="quiet" aria-live="polite"></div>
 <div id="ui">
 <div id="modes" role="group"></div>
 <button id="board" type="button" hidden></button>
 <button id="share" type="button" hidden></button>
+<button id="opts" type="button"></button>
 <button id="lang" type="button">English</button>
 </div>
+<dialog id="panel"></dialog>
 <p id="help">Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som</p>
 <script>
 (function(){
@@ -51,7 +73,7 @@ p{margin:16px;text-align:center;opacity:.6}
 var cv=document.getElementById('c'),g=cv.getContext('2d');
 var H=340,W=800,GY=295,PX=70,TAU=Math.PI*2;
 var V0=680,GRAV=2300,k=1;
-var state='ready',y,vy,held=false,speed,dist,obs,at,clock=0,rot=0,overAt=0,best=0,specks=[],clouds=[],night=0,used=false,after=0,fanfare=false;
+var state='ready',y,vy,held=false,speed,dist,obs,at,clock=0,rot=0,overAt=0,best=0,specks=[],clouds=[],night=0,dark=0,used=false,after=0,fanfare=false;
 
 // ?seed= and ?theme=
 var QUERY={};
@@ -125,9 +147,10 @@ function ch(n){return n===26?' ':String.fromCharCode(65+n)}
 function initials(){return letters.map(function(n){return ch(n)}).join('')}
 function read(key,none){try{var v=JSON.parse(localStorage.getItem(key));return v===null?none:v}catch(e){return none}}
 function write(key,v){try{localStorage.setItem(key,JSON.stringify(v))}catch(e){}}
-function rows(which){return (which||view)==='run'?boardSeed||local:boardAll||scores}
+var easyScores=read('wheelrun-scores-assist',[]);
+function rows(which){if((which||view)==='easy')return easyScores;return (which||view)==='run'?boardSeed||local:boardAll||scores}
 /* a daily or weekly run has a table of its own; a free run or a link counts for all time */
-function table(){return ranked()?'run':'all'}
+function table(){return easy?'easy':ranked()?'run':'all'}
 function qualifies(n){var r=rows(table());return n>0&&(r.length<10||n>r[r.length-1].s)}
 function api(path,body){
   if(typeof fetch!=='function')return Promise.reject();
@@ -143,6 +166,7 @@ function loadBoard(){
 // checks the distance against the time since then
 function newRun(){
   var s=ranked()?seed:'',mark=++runs;token=null;
+  if(easy)return; // its score never leaves this device
   api('api/run',s?{seed:s}:{}).then(function(j){if(mark===runs)token=j.token}).catch(function(){});loadBoard();
 }
 var runs=0;
@@ -155,8 +179,9 @@ function finish(){
 function save(){
   if(!initials().trim()||BLOCKED.indexOf(initials().trim())>=0){warn=clock+2;snd.no();return}
   mine={n:initials(),s:score(),d:Date.now()};
-  var own=(view==='run'?local:scores).concat(mine).sort(function(a,b){return b.s-a.s||a.d-b.d}).slice(0,10);
-  if(view==='run'){local=own;write('wheelrun-scores-'+seed,own)}else{scores=own;write('wheelrun-scores',own)}
+  var own=(view==='easy'?easyScores:view==='run'?local:scores).concat(mine).sort(function(a,b){return b.s-a.s||a.d-b.d}).slice(0,10);
+  if(view==='easy'){easyScores=own;write('wheelrun-scores-assist',own)}
+  else if(view==='run'){local=own;write('wheelrun-scores-'+seed,own)}else{scores=own;write('wheelrun-scores',own)}
   try{localStorage.setItem('wheelrun-initials',mine.n)}catch(e){}
   state='table';tableAt=clock;snd.ok();
   var t=token,which=view,mark=runs;token=null;
@@ -164,7 +189,7 @@ function save(){
   if(t)api('api/scores',{token:t,n:mine.n,s:mine.s}).then(function(j){show(j.board);if(mark===runs)mine=j.rank?j.board[j.rank-1]:null})
     .catch(function(){show(null)}); // refused or unreachable: show the local table, which holds this score
 }
-function turn(i,d){cur=i;letters[i]=(letters[i]+d+27)%27;snd.tick()}
+function turn(i,d){cur=i;letters[i]=(letters[i]+d+27)%27;snd.tick();sayLetter()}
 /* taps on the initials screen */
 function tapEntry(x,yy){
   if(clock-tableAt<0.4)return;
@@ -198,7 +223,34 @@ function randomSeed(){return Math.random().toString(36).slice(2,10)}
 /* 290 px/s at the start and 7 more every second, as a function of the distance (v*v = 290*290 + 2*7*d) */
 function speedAt(d,cap){return Math.min(cap,Math.sqrt(84100+14*Math.max(0,d)))}
 /* narrow screens show less of the street, so they stop at a lower speed */
-function topSpeed(){return Math.max(800,1100*(W-70)/730)}
+function topSpeed(){return Math.min(opt.assist?EASY:1100,Math.max(800,1100*(W-70)/730))}
+
+/* ---- options ----
+   Each is saved under its own wheelrun- key. calm starts from the system's "reduce motion". */
+function flag(key,none){try{var v=localStorage.getItem('wheelrun-'+key);return v===null?none:v==='1'}catch(e){return none}}
+function wants(q){try{return matchMedia(q).matches}catch(e){return false}}
+var opt={
+  assist:flag('assist',false), // caps the speed at EASY; see `easy`
+  calm:flag('motion',wants('(prefers-reduced-motion: reduce)')),
+  fixed:flag('fixed',false), // a tap is a full hop. Fair in the shared tables: holding gives the same hop
+  theme:flag('theme',true)
+};
+var KEYNAME={assist:'assist',calm:'motion',fixed:'fixed',theme:'theme'};
+var cueMode='auto';try{cueMode=localStorage.getItem('wheelrun-cues')||'auto'}catch(e){}
+var keys=read('wheelrun-keys',{}); // extra keys chosen by the player: {hop:{c:code,t:name},pause:{...}}
+/* Half the top speed (SEMTR-25). The course stays the same, so there is twice the time between
+   two obstacles, and each is still passable: the car is shorter at a lower speed. A run that was
+   ever slowed down is `easy`, and its score stays on this device, because the server's rules
+   (scores.js) and everybody else in the table assume the normal speeds. */
+var EASY=550,easy=false;
+function setOption(name,yes){
+  opt[name]=yes;try{localStorage.setItem('wheelrun-'+KEYNAME[name],yes?'1':'0')}catch(e){}
+  if(name==='theme')pickTheme();
+  if(name==='assist'){
+    if(state==='ready')reset();
+    else if(yes&&state!=='table'&&state!=='enter'&&state!=='over'){easy=true;token=null;runs++}
+  }
+}
 
 /* ---- which course ----
    day: the same for everybody until midnight in Lisbon (SEMTR-19). week: the same for a week,
@@ -251,11 +303,12 @@ function resize(){
   cv.style.setProperty('--ar',W+'/'+H);
   cv.width=Math.round(cw*d);cv.height=Math.round(cw*d*H/W);
   k=cv.width/W;
+  ICONS.forEach(function(i){var b=document.getElementById(i.id).style;b.left=i.x/W*100+'%';b.width=i.w/W*100+'%';b.height=i.h/H*100+'%'});
 }
 function reset(){
-  dates();seed=course();rnd=generator(seed);twist=twistOf(seed);
+  easy=opt.assist;dates();seed=course();rnd=generator(seed);twist=twistOf(seed);
   local=mode==='free'?[]:read('wheelrun-scores-'+seed,[]);best=mode==='free'?+read('wheelrun-best',0)||0:+read('wheelrun-best-'+seed,0)||0;boardSeed=null;
-  y=0;vy=0;speed=290;dist=0;night=0;used=false;after=0;fanfare=false;obs=[];at=AHEAD+320;
+  y=0;vy=0;speed=290;dist=0;night=dark=twist&&twist.n==='night'?1:0;used=false;after=0;fanfare=false;obs=[];at=AHEAD+320;
   specks=[];for(var i=0;i<40;i++)specks.push({x:Math.random()*800,y:GY+5+Math.random()*22,w:1+Math.random()*5});
   clouds=[{x:260,y:85},{x:620,y:115}];
 }
@@ -266,6 +319,22 @@ var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
     help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som · C para alto contraste',
     privacy:'Ao guardar um recorde online, ficam no servidor as iniciais, os pontos, a data, o país, a duração e, durante 30 dias, o endereço IP (para detetar batota).',
+    helpTouch:'Toca para saltar · mantém para saltar mais alto · toca nos ícones para o som, o contraste e a pausa',
+    soundOff:'Desligar o som',soundOn:'Ligar o som',contrastName:'Alto contraste',pause:'Pausa',resume:'Continuar',
+    resumeHow:'ESPAÇO OU TOQUE PARA CONTINUAR',
+    easyTable:'MODO ASSISTIDO',easyNote:'estes recordes ficam só neste aparelho',
+    options:'Opções',close:'Fechar',letter:'Letra',space:'espaço',points:'pontos',
+    o:{sound:['Som',''],contrast:['Alto contraste','Preto no branco e linhas mais grossas.'],
+      assist:['Modo assistido','Metade da velocidade máxima. Os recordes ficam só neste aparelho.'],
+      fixed:['Salto sempre alto','Um toque basta, sem manter a tecla ou o dedo.'],
+      calm:['Menos movimento','Nuvens, chão e neve parados, e o ecrã não muda para a noite.'],
+      theme:['Tema da época','Por exemplo, o Natal.']},
+    cues:['Legendas dos sons','Escreve no ecrã o que se ouve.'],cueModes:{auto:'Quando o som está desligado',on:'Sempre',off:'Nunca'},
+    keyHop:'Outra tecla para saltar',keyPause:'Outra tecla para a pausa',keyNone:'escolher',keyWait:'carrega numa tecla…',keyClear:'Tirar',keyTaken:'essa tecla já tem uso',
+    keysNote:'Espaço, ↑, Enter e P continuam a funcionar.',
+    honest:'Os menus e os resultados são lidos por leitores de ecrã. O jogo em si precisa de ver o ecrã e de reagir a tempo: ainda não há forma de o jogar só pelo som.',
+    heard:{hop:'(salto)',hop2:'(salto duplo)',crash:'(estrondo)',unlock:'(fanfarra)',coo:'(arrulho)',poop:'(pombo a largar)',plop:'(ploc)',ok:'(guardado)',no:'(recusado)',top:'(fanfarra)'},
+    padOn:'COMANDO LIGADO',padOff:'COMANDO DESLIGADO',padSound:'TOCA NO ECRÃ OU NUMA TECLA PARA TERES SOM',
     modes:{day:'Do dia',week:'Da semana',free:'Livre',link:'Desafio'},modesLabel:'Percurso',
     dayTable:'PERCURSO DO DIA',weekTable:'PERCURSO DA SEMANA',freeTitle:'PERCURSO LIVRE',linkTitle:'DESAFIO:',
     twists:{night:'noite toda',pigeons:'só pombos',works:'obras na rua',shopping:'dia de compras'},
@@ -282,6 +351,22 @@ var TEXT={
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
     help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound · C for high contrast',
     privacy:'Saving a high score online stores the initials, score, date, country, run time and, for 30 days, the IP address (to spot cheating).',
+    helpTouch:'Tap to hop · hold for a higher hop · tap the icons for sound, contrast and pause',
+    soundOff:'Turn the sound off',soundOn:'Turn the sound on',contrastName:'High contrast',pause:'Pause',resume:'Resume',
+    resumeHow:'SPACE OR TAP TO RESUME',
+    easyTable:'ASSIST MODE',easyNote:'these scores stay on this device',
+    options:'Options',close:'Close',letter:'Letter',space:'space',points:'points',
+    o:{sound:['Sound',''],contrast:['High contrast','Black on white and thicker lines.'],
+      assist:['Assist mode','Half the top speed. The scores stay on this device.'],
+      fixed:['Always hop high','A tap is enough, without holding the key or the finger.'],
+      calm:['Less motion','Clouds, ground and snow stand still, and the screen does not turn to night.'],
+      theme:['Seasonal theme','Christmas, for example.']},
+    cues:['Sound captions','Writes on the screen what can be heard.'],cueModes:{auto:'When the sound is off',on:'Always',off:'Never'},
+    keyHop:'Another key to hop',keyPause:'Another key to pause',keyNone:'choose',keyWait:'press a key…',keyClear:'Remove',keyTaken:'that key is already in use',
+    keysNote:'Space, ↑, Enter and P keep working.',
+    honest:'Screen readers read the menus and the results. The game itself needs sight and quick reactions: there is no way yet to play it by sound alone.',
+    heard:{hop:'(hop)',hop2:'(double hop)',crash:'(crash)',unlock:'(fanfare)',coo:'(coo)',poop:'(pigeon letting go)',plop:'(plop)',ok:'(saved)',no:'(refused)',top:'(fanfare)'},
+    padOn:'CONTROLLER CONNECTED',padOff:'CONTROLLER DISCONNECTED',padSound:'TAP THE SCREEN OR PRESS A KEY FOR SOUND',
     modes:{day:'Daily',week:'Weekly',free:'Free run',link:'Challenge'},modesLabel:'Course',
     dayTable:'DAILY COURSE',weekTable:'WEEKLY COURSE',freeTitle:'FREE RUN',linkTitle:'CHALLENGE:',
     twists:{night:'night all the way',pigeons:'only pigeons',works:'road works',shopping:'shopping day'},
@@ -350,13 +435,19 @@ function press(){
   audio();
   if(state==='over'||state==='enter')return;
   if(state==='table'){if(clock-tableAt<0.6)return;reset();state='run';newRun();return}
-  if(state==='paused'){state='run';return}
+  if(state==='paused')return resume();
+  if(state==='count')return;
   if(state==='ready'){dates();if(mode!=='free'&&seed!==course())reset();state='run';newRun()} // the day may have changed since the page was opened
   held=true;
   if(y===0){vy=V0;used=false;snd.hop()}
   else if(!used&&score()>=1000){vy=V0;used=true;snd.hop2()}
 }
 function release(){held=false}
+/* A pause ends with a count of 3, 2, 1 over 1.5 s, so the tap that resumes is not a hop into an
+   obstacle and there is time to find the place again. */
+var countEnd=0;
+function pause(){if(state==='run'||state==='count'){state='paused';release()}}
+function resume(){if(state==='paused'){state='count';countEnd=clock+1.5}}
 
 function hit(o){
   // two boxes: wheels and legs, then torso and head
@@ -367,16 +458,20 @@ function hit(o){
 function update(dt){
   clock+=dt;
   if(state==='over'&&clock-overAt>2.5)finish();
+  if(state==='count'&&clock>=countEnd)state='run';
+  // in every state, so that a crash in the middle of a fade does not leave the screen grey
+  night+=Math.max(-dt*4,Math.min(dt*4,dark-night));
   if(state!=='run')return;
   // first night at 700 points, then colours flip every 300, with a short fade
   var sc=score();
-  if(sc>=1000&&!fanfare){fanfare=true;snd.unlock()} // the notice appears at the same moment
-  var want=twist&&twist.n==='night'?1:sc<700?0:(Math.floor((sc-700)/300)+1)%2;
-  night+=Math.max(-dt*4,Math.min(dt*4,want-night));
+  if(sc>=1000&&!fanfare){fanfare=true;snd.unlock();say(L.double+', '+L.doubleHow)} // the notice appears at the same moment
+  // the change inverts the whole screen, so with reduced motion it stays day. A slow fade was
+  // tried and is worse: halfway, everything is the same grey and the obstacles disappear
+  dark=twist&&twist.n==='night'?1:sc<700||opt.calm?0:(Math.floor((sc-700)/300)+1)%2;
   speed=speedAt(dist,topSpeed());
   dist+=speed*dt;rot+=speed*dt/17;
   if(y>0||vy>0){
-    vy-=GRAV*(vy>0&&!held?2.2:1)*dt;
+    vy-=GRAV*(vy>0&&!held&&!opt.fixed?2.2:1)*dt;
     y+=vy*dt;
     if(y<=0){y=0;vy=0;used=false;if(held){vy=V0;snd.hop()}}
   }
@@ -391,10 +486,10 @@ function update(dt){
   obs=obs.concat(fallen);
   obs=obs.filter(function(o){return o.x+o.w>-10});
   specks.forEach(function(s){s.x-=speed*dt;if(s.x<0)s.x+=800});
-  clouds.forEach(function(c){c.x-=speed*dt*0.12;if(c.x<-60){c.x=W+40;c.y=70+Math.random()*60}});
+  if(!opt.calm)clouds.forEach(function(c){c.x-=speed*dt*0.12;if(c.x<-60){c.x=W+40;c.y=70+Math.random()*60}});
   if(obs.some(hit)){
     state='over';overAt=clock;held=false;snd.crash();said=(said+1)%L.phrases.length;
-    if(score()>best){best=score();write(mode==='free'?'wheelrun-best':'wheelrun-best-'+seed,best)}
+    if(!easy&&score()>best){best=score();write(mode==='free'?'wheelrun-best':'wheelrun-best-'+seed,best)}
     remember();countDay();
   }
 }
@@ -423,16 +518,17 @@ var theme=null;
 function pickTheme(){
   var d=lisbonDate(),md=+d.slice(5,7)*100+ +d.slice(8);theme=null;
   if(QUERY.theme!==undefined){theme=THEMES.hasOwnProperty(QUERY.theme)?THEMES[QUERY.theme]:null;return}
+  if(!opt.theme)return;
   Object.keys(THEMES).forEach(function(n){var t=THEMES[n];if(t.from<=t.to?md>=t.from&&md<=t.to:md>=t.from||md<=t.to)theme=t});
 }
 var flakes=[];for(var fi=0;fi<45;fi++)flakes.push({x:Math.random()*840,y:Math.random()*290,r:1+Math.random()*1.6,v:18+Math.random()*22});
 function snow(){
-  g.fillStyle=soft;
+  g.fillStyle=soft;var t=opt.calm?0:clock,d=opt.calm?0:dist;
   flakes.forEach(function(f){
-    var x=(f.x-clock*14-dist*0.15)%840,yy=(f.y+clock*f.v)%290;if(x<0)x+=840;
+    var x=(f.x-t*14-d*0.15)%840,yy=(f.y+t*f.v)%290;if(x<0)x+=840;
     g.beginPath();g.arc(x-20,yy,f.r,0,TAU);g.fill();
   });
-  specks.forEach(function(s,i){if(i%3===0){g.beginPath();g.ellipse(s.x,GY,5+s.w,2.5,0,Math.PI,TAU);g.fill()}});
+  if(!opt.calm)specks.forEach(function(s,i){if(i%3===0){g.beginPath();g.ellipse(s.x,GY,5+s.w,2.5,0,Math.PI,TAU);g.fill()}});
 }
 function santaHat(){ // over the head at (-3,-72), radius 13
   path([-15,-82,9,-82,2,-98,-19,-105],0,ink,true);
@@ -529,7 +625,7 @@ function obstacle(o){
   }
   else if(o.n==='stairs')path([x,GY,x,GY-12,x+16,GY-12,x+16,GY-24,x+32,GY-24,x+32,GY-36,x+48,GY-36,x+48,GY],0,ink,true);
   else if(o.n==='pigeon'){
-    var yy=GY-o.b-11,flap=Math.sin(clock*14+(o.f||1));
+    var yy=GY-o.b-11,flap=opt.calm?0.5:Math.sin(clock*14+(o.f||1));
     g.fillStyle=ink;
     g.beginPath();g.ellipse(x+22,yy+2,13,8,0,0,TAU);g.fill();
     circle(x+9,yy-4,6,true);
@@ -589,7 +685,8 @@ function untilNext(){ // until midnight in Lisbon, or the end of Sunday; worked 
   return untilText;
 }
 function drawTable(){
-  label(view==='run'?L[mode+'Table']:L.table,W/2,view==='run'?28:36,22);
+  label(view==='easy'?L.easyTable:view==='run'?L[mode+'Table']:L.table,W/2,view==='all'?36:28,22);
+  if(view==='easy')label(L.easyNote,W/2,48,11);
   if(view==='run')label((twist?L.twists[twist.n]:longDate(seed))+' · '+L.next+' '+untilNext(),W/2,48,11);
   for(var i=0;i<10;i++){
     var e=rows()[i],x=W/2+(i<5?-200:30),yy=82+(i%5)*30;
@@ -601,12 +698,17 @@ function drawTable(){
   if(!mine)label(L.yours+' '+pad(score())+' m',W/2,236,13);
   label(L.play,W/2,266,13);
 }
-/* The sound switch: a speaker in the top left corner, drawn with the game and not an HTML button
-   so that it is on the screen where the player is looking. SPK is the area that reacts to a tap,
-   40 px high so a thumb can hit it; the icon itself is 30 x 20. */
-var SPK={x:8,y:4,w:56,h:40},CON={x:68,y:4,w:48,h:40};
+/* The switches in the top left corner. They are drawn with the game, so they follow the night, and
+   an invisible HTML button of the same area lies over each one (#stage button, placed in resize()).
+   56 x 56 here is 45 px on a 390 px phone, which is what a thumb needs; the icons are 30 x 20. */
+var SPK={id:'spk',x:4,w:56,h:56},CON={id:'con',x:60,w:56,h:56},PAU={id:'pau',x:116,w:56,h:56},ICONS=[SPK,CON,PAU];
+function pauseIcon(){
+  var x=PAU.x+20,yy=14;
+  if(state==='paused')path([x+1,yy,x+18,yy+10,x+1,yy+20],0,ink,true);
+  else{path([x+2,yy,x+7,yy,x+7,yy+20,x+2,yy+20],0,ink,true);path([x+12,yy,x+17,yy,x+17,yy+20,x+12,yy+20],0,ink,true)}
+}
 function speaker(){
-  var x=SPK.x+8,yy=SPK.y+10;
+  var x=SPK.x+12,yy=14;
   path([x,yy+7,x+6,yy+7,x+14,yy,x+14,yy+20,x+6,yy+13,x,yy+13],1,ink,true);
   g.strokeStyle=ink;g.lineWidth=(2)*bold;
   if(muted){path([x+19,yy+6,x+29,yy+14],2);path([x+29,yy+6,x+19,yy+14],2)}
@@ -614,31 +716,57 @@ function speaker(){
 }
 /* The contrast switch, right of the speaker: a circle with its left half filled. */
 function contrastIcon(){
-  var cx=CON.x+22,cy=CON.y+20;
+  var cx=CON.x+28,cy=24;
   g.strokeStyle=ink;g.fillStyle=ink;g.lineWidth=2*bold;
   g.beginPath();g.arc(cx,cy,10,0,TAU);g.stroke();
   g.beginPath();g.arc(cx,cy,10,Math.PI/2,Math.PI*1.5);g.closePath();g.fill();
 }
+/* ---- captions ----
+   Every sound has something to see too, for whoever cannot hear it or plays with the sound off
+   (SEMTR-34): a word under the street, close to where the sound comes from. tick and step have
+   none: the letter that changes, or the line that moves, is already it. */
+var cues={};
+var PLACE={hop:'me',hop2:'me',crash:'me',coo:'far',poop:'near',plop:'near',unlock:'mid',ok:'mid',no:'mid',top:'mid'};
+Object.keys(PLACE).forEach(function(n){
+  var play=snd[n];
+  snd[n]=function(a){play(a);if(cueMode==='on'||(cueMode==='auto'&&muted))cues[PLACE[n]]={t:L.heard[n],end:clock+(n==='hop'?0.5:1.2)}};
+});
+function note(t){cues.mid={t:t,end:clock+4};say(t)} // something the player must know, sound or not
+function drawCues(){
+  [['me',12,'left'],['mid',W/2,'center'],['near',W*0.7,'center'],['far',W-12,'right']].forEach(function(p){
+    var c=cues[p[0]];if(!c||c.end<clock)return;
+    g.font='bold 13px ui-monospace,Menlo,Consolas,monospace';
+    var w=g.measureText(c.t).width+8,x=p[1]-(p[2]==='left'?4:p[2]==='right'?w-4:w/2);
+    cues[p[0]].box=[x,w,p[1],p[2]];
+  });
+}
+function paintCues(){ // last, over the ground
+  g.setTransform(k,0,0,k,0,0);
+  Object.keys(cues).forEach(function(n){var c=cues[n];if(!c.box||c.end<clock)return;
+    g.fillStyle=bg;g.fillRect(c.box[0],322,c.box[1],18);label(c.t,c.box[2],335,13,c.box[3])});
+}
+function playing(){return state==='run'||state==='paused'||state==='count'}
 function draw(){
   colors();
   g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,W,H);
   g.lineCap='round';
-  speaker();contrastIcon();
-  if(state==='enter'||state==='table'){g.translate(0,25);return state==='enter'?drawEntry():drawTable()}
+  speaker();contrastIcon();if(playing())pauseIcon();
+  drawCues();
+  if(state==='enter'||state==='table'){g.translate(0,25);if(state==='enter')drawEntry();else drawTable();return paintCues()}
   clouds.forEach(function(c){
     g.strokeStyle=soft;g.lineWidth=(1.5)*bold;g.beginPath();
     g.arc(c.x,c.y,9,Math.PI*0.5,Math.PI*1.5);g.arc(c.x+14,c.y-8,12,Math.PI,Math.PI*1.9);g.arc(c.x+30,c.y,9,Math.PI*1.4,Math.PI*0.5);g.closePath();g.stroke();
   });
   if(theme&&theme.back)theme.back();
   path([0,GY+1,W,GY+1],1.5);
-  g.fillStyle=soft;specks.forEach(function(s){g.fillRect(s.x,s.y,s.w,1.5)});
+  if(!opt.calm){g.fillStyle=soft;specks.forEach(function(s){g.fillRect(s.x,s.y,s.w,1.5)})}
   obs.forEach(obstacle);
   hero();
-  var tops=[ranked()?local:mode==='free'?scores:[],(ranked()?boardSeed:mode==='free'?boardAll:null)||[]];
-  var hi=Math.max(best,tops[0].length?tops[0][0].s:0,tops[1].length?tops[1][0].s:0);
+  var tops=easy?[easyScores,[]]:[ranked()?local:mode==='free'?scores:[],(ranked()?boardSeed:mode==='free'?boardAll:null)||[]];
+  var hi=Math.max(easy?0:best,tops[0].length?tops[0][0].s:0,tops[1].length?tops[1][0].s:0);
   label((hi?'HI '+pad(hi)+' m   ':'')+pad(score())+' m',W-14,24,15,'right');
   // part of the top bar, on its own row so it never meets the score on a narrow screen; 100 m is about 4 s
-  if((state==='run'||state==='paused')&&score()>=1000&&score()<1100){
+  if(playing()&&score()>=1000&&score()<1100){
     g.fillStyle=bg;g.strokeStyle=ink;g.lineWidth=(2)*bold;g.beginPath();g.rect(W/2-112,36,224,40);g.fill();g.stroke();
     label(L.double,W/2,54,14);label(L.doubleHow,W/2,69,11);
   }
@@ -646,51 +774,53 @@ function draw(){
     label(mode==='day'?L.dayTable+' · '+longDate(seed):mode==='week'?L.weekTable+' · '+L.twists[twist.n]:mode==='link'?L.linkTitle+' '+seed:L.freeTitle,W/2,190,12);
     var n=streakNow();if(mode==='day'&&streak.max>1)label((n>1?L.streak.replace('#',n)+' · ':'')+L.streakMax.replace('#',streak.max),W/2,210,11);
     if(theme===THEMES.natal)label(L.natal,W/2,88,13)}
-  if(state==='paused')label(L.paused,W/2,145,18);
+  if(state==='paused'){label(L.paused,W/2,140,18);label(L.resumeHow,W/2,164,12)}
+  if(state==='count')label(String(Math.ceil((countEnd-clock)*2)),W/2,150,34);
   if(state==='over'){label(L.phrases[Math.max(0,said)],W/2,105,24);label(L.over,W/2,145,20)}
+  paintCues();
 }
 
 addEventListener('keydown',function(e){
-  if(e.target.closest&&e.target.closest('button'))return; // Space and Enter belong to the button that has the focus
+  if(panel.open||e.target.closest&&e.target.closest('button'))return; // Space and Enter belong to the button that has the focus
   if(state==='enter'){
     if(e.ctrlKey||e.metaKey||e.altKey)return;
     var used_=true;
-    if(e.code==='Space'){if(!e.repeat&&clock-tableAt>0.4){letters[cur]=26;cur=Math.min(2,cur+1);snd.tick()}}
+    if(e.code==='Space'){if(!e.repeat&&clock-tableAt>0.4){letters[cur]=26;cur=Math.min(2,cur+1);snd.tick();sayLetter()}}
     else if(/^[a-z]$/i.test(e.key)){letters[cur]=e.key.toUpperCase().charCodeAt(0)-65;cur=Math.min(2,cur+1);snd.tick()}
     else if(e.key==='ArrowUp')turn(cur,1);
     else if(e.key==='ArrowDown')turn(cur,-1);
-    else if(e.key==='ArrowLeft'||e.key==='Backspace'){cur=Math.max(0,cur-1);snd.step()}
-    else if(e.key==='ArrowRight'){cur=Math.min(2,cur+1);snd.step()}
+    else if(e.key==='ArrowLeft'||e.key==='Backspace'){cur=Math.max(0,cur-1);snd.step();sayLetter()}
+    else if(e.key==='ArrowRight'){cur=Math.min(2,cur+1);snd.step();sayLetter()}
     else if(e.key==='Enter'){if(!e.repeat&&clock-tableAt>0.4)save()}
     else used_=false;
     if(used_)e.preventDefault();
     return;
   }
-  if(['Space','Numpad0','ArrowUp','Enter','NumpadEnter'].indexOf(e.code)>=0){e.preventDefault();if(!e.repeat)press()}
+  if(hopKey(e.code)){e.preventDefault();if(!e.repeat)press();return}
   if(e.code==='KeyM'&&!e.repeat)setMuted(!muted);
   if(e.code==='KeyC'&&!e.repeat)toggleContrast();
-  if(e.code==='KeyP'){if(state==='run')state='paused';else if(state==='paused')state='run'}
+  if((e.code==='KeyP'||keys.pause&&keys.pause.c===e.code)&&!e.repeat){if(state==='paused')resume();else pause()}
 });
-addEventListener('keyup',release);
+function hopKey(c){return ['Space','Numpad0','ArrowUp','Enter','NumpadEnter'].indexOf(c)>=0||!!keys.hop&&keys.hop.c===c}
+addEventListener('keyup',function(e){if(hopKey(e.code))release()});
 var lb=document.getElementById('lang');
 function words(){
-  L=TEXT[lang];document.documentElement.lang=L.html;cv.setAttribute('aria-label',L.canvas);
+  L=TEXT[lang];document.documentElement.lang=L.html;cues={};cv.setAttribute('aria-label',L.canvas);
   lb.textContent=L.other;
   shown='';
 }
 function toggleContrast(){
   setContrast(!contrast);try{localStorage.setItem('wheelrun-contrast',contrast?'1':'0')}catch(e){}
+  names();
 }
 function setMuted(m){
   muted=m;try{localStorage.setItem('wheelrun-muted',m?'1':'0')}catch(e){}
   if(!m){audio();snd.hop()} // a blip to show it is back on
+  names();
 }
 /* ---- the buttons under the game ----
    Real buttons and not canvas drawings, so the keyboard and screen readers get them for free. */
 var ui=document.getElementById('ui'),modesEl=document.getElementById('modes'),bb=document.getElementById('board'),sb=document.getElementById('share'),help=document.getElementById('help');
-ui.addEventListener('pointerdown',function(e){e.stopPropagation()}); // a tap here must not hop
-// after a click with the mouse or a finger, Space must hop again; from the keyboard the focus stays
-ui.addEventListener('click',function(e){if(e.detail&&document.activeElement)document.activeElement.blur()});
 function on(el,yes){if(el.hidden===yes)el.hidden=!yes}
 var shown='';
 function syncUI(){ // called on every frame, does something only when a screen changes
@@ -702,14 +832,124 @@ function syncUI(){ // called on every frame, does something only when a screen c
     var b=document.createElement('button');b.type='button';b.textContent=L.modes[m];b.setAttribute('aria-pressed',m===mode);
     b.addEventListener('click',function(){setMode(m)});modesEl.appendChild(b);
   });
-  on(bb,state==='table'&&ranked());bb.textContent=view==='run'?L.toAll:L.toRun[mode]||'';
-  on(sb,state==='table');sb.textContent=L.share;
-  help.textContent=state==='enter'?L.privacy:L.help;
+  on(bb,state==='table'&&ranked()&&view!=='easy');bb.textContent=view==='run'?L.toAll:L.toRun[mode]||'';
+  on(sb,state==='table');sb.textContent=L.share;ob.textContent=L.options;
+  help.textContent=state==='enter'&&!easy?L.privacy:wants('(pointer:coarse)')?L.helpTouch:L.help;
+  names();on(pb,playing());pb.setAttribute('aria-label',state==='paused'?L.resume:L.pause);
+  if(state!==told){told=state;announce()}
 }
 function setMode(m){
   mode=m;if(m!=='link')try{localStorage.setItem('wheelrun-mode',m)}catch(e){}
   state='ready';view='all';reset();loadBoard();
 }
+/* What a screen reader hears: each screen as it comes, not every point */
+var told='';
+function say(t){var l=document.getElementById('live');l.textContent='';setTimeout(function(){l.textContent=t},50)} // emptied first, or the same words twice are read once
+function sayLetter(){say(L.letter+' '+(cur+1)+': '+(letters[cur]===26?L.space:ch(letters[cur])))}
+function announce(){
+  if(state==='ready')say(L.title+'. '+L.start);
+  if(state==='paused')say(L.paused+'. '+L.resumeHow);
+  if(state==='over')say(L.phrases[Math.max(0,said)]+' '+L.yours+': '+score()+' '+L.points);
+  if(state==='enter')say(L.newHigh+': '+score()+' '+L.points+'. '+L.howType);
+  if(state==='table')say((mine?L.newHigh:L.yours)+': '+score()+' '+L.points+'. '+L.play);
+}
+/* the three switches on the canvas */
+var pb=document.getElementById('pau'),stage=document.getElementById('stage');
+function names(){
+  var s=document.getElementById('spk'),c=document.getElementById('con');
+  s.setAttribute('aria-label',muted?L.soundOn:L.soundOff);c.setAttribute('aria-label',L.contrastName);c.setAttribute('aria-pressed',contrast);
+}
+[stage,ui].forEach(function(box){
+  box.addEventListener('pointerdown',function(e){if(e.target.closest('button'))e.stopPropagation()}); // a tap on a button must not hop
+  // after a click with the mouse or a finger, Space must hop again; from the keyboard the focus stays
+  box.addEventListener('click',function(e){if(e.detail&&document.activeElement)document.activeElement.blur()});
+});
+document.getElementById('spk').addEventListener('click',function(){audio();setMuted(!muted)});
+document.getElementById('con').addEventListener('click',toggleContrast);
+pb.addEventListener('click',function(){if(state==='paused')resume();else pause()});
+
+/* ---- the panel ---- a <dialog>, so focus, Esc and screen readers are the browser's work */
+var panel=document.getElementById('panel'),ob=document.getElementById('opts'),waiting=null;
+function el(tag,text,parent){var n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.appendChild(n);return n}
+function what(t,parent){var s=el('span','',parent);s.className='what';s.appendChild(document.createTextNode(t[0]));if(t[1])el('small',t[1],s);return s}
+function tickBox(t,value,change){
+  var l=el('label','',panel),i=el('input','',l);i.type='checkbox';i.checked=value;what(t,l);
+  i.addEventListener('change',function(){change(i.checked)});
+}
+function choice(t,values,value,change){
+  var l=el('label','',panel);what(t,l);var s=el('select','',l);
+  values.forEach(function(v){var o=el('option',v[1],s);o.value=v[0];o.disabled=!!v[2]});s.value=value;
+  s.addEventListener('change',function(){change(s.value)});
+}
+function closeButton(){var r=el('p','',panel),b=el('button',L.close,r);b.type='button';b.addEventListener('click',function(){panel.close()})}
+function open(fill){pause();waiting=null;panel.textContent='';fill();if(!panel.open)panel.showModal();panel.scrollTop=0}
+function keyRow(which,name){
+  var r=el('div','',panel);r.className='row';var w=what([name],r),b=el('button','',r);b.type='button';
+  function show(){b.textContent=keys[which]?keys[which].t:L.keyNone;x.hidden=!keys[which]}
+  var x=el('button',L.keyClear,r);x.type='button';
+  b.addEventListener('click',function(){b.textContent=L.keyWait;waiting=function(e){
+    if(e){
+      var other=keys[which==='hop'?'pause':'hop'];
+      if(hopKey(e.code)||e.code==='KeyP'||e.code==='Tab'||other&&other.c===e.code){b.textContent=L.keyTaken;return}
+      keys[which]={c:e.code,t:e.key.length===1?e.key.toUpperCase():e.key};write('wheelrun-keys',keys);
+    }
+    waiting=null;show();
+  }});
+  b.addEventListener('blur',function(){if(waiting){waiting=null;show()}});
+  x.addEventListener('click',function(){delete keys[which];write('wheelrun-keys',keys);show();b.focus()});
+  show();
+}
+function fillOptions(){
+  el('h2',L.options,panel);panel.setAttribute('aria-label',L.options);
+  tickBox(L.o.sound,!muted,function(v){audio();setMuted(!v)});
+  tickBox(L.o.contrast,contrast,function(){toggleContrast()});
+  ['assist','fixed','calm','theme'].forEach(function(n){tickBox(L.o[n],opt[n],function(v){setOption(n,v)})});
+  choice(L.cues,['auto','on','off'].map(function(m){return [m,L.cueModes[m]]}),cueMode,function(v){cueMode=v;try{localStorage.setItem('wheelrun-cues',v)}catch(e){}});
+  keyRow('hop',L.keyHop);keyRow('pause',L.keyPause);
+  el('p',L.keysNote,panel);el('p',L.honest,panel);el('p',L.privacy,panel);closeButton();
+}
+ob.addEventListener('click',function(){open(fillOptions)});
+panel.addEventListener('keydown',function(e){
+  if(!waiting)return;
+  e.preventDefault();e.stopPropagation();waiting(e.key==='Escape'?null:e);
+});
+panel.addEventListener('cancel',function(e){if(waiting)e.preventDefault()});
+panel.addEventListener('pointerdown',function(e){e.stopPropagation();if(e.target===panel&&e.clientY<panel.getBoundingClientRect().top)panel.close()});
+
+/* ---- gamepad ---- it goes through press() and release(), like the keyboard. Standard mapping:
+   0-3 the face buttons (hop), 8 and 9 the middle ones (pause), 12-15 the d-pad. */
+var padWas={},padNext=0,padAsked=false;
+function gamepad(){
+  if(!navigator.getGamepads)return;
+  var p=null,all;try{all=navigator.getGamepads()}catch(e){return}
+  for(var i=0;i<all.length;i++)if(all[i]&&all[i].connected){p=all[i];break}
+  if(!p){padWas={};return}
+  function b(n){return !!p.buttons[n]&&p.buttons[n].pressed}
+  var ax=p.axes[0]||0,ay=p.axes[1]||0;
+  var now={hop:b(0)||b(1)||b(2)||b(3),pause:b(8)||b(9),up:b(12)||ay<-0.5,down:b(13)||ay>0.5,left:b(14)||ax<-0.5,right:b(15)||ax>0.5},was=padWas;
+  padWas=now;if(panel.open)return;
+  function edge(n){return now[n]&&!was[n]}
+  if(state==='enter'){
+    var move=now.up||now.down||now.left||now.right,first=edge('up')||edge('down')||edge('left')||edge('right');
+    if(first)padNext=clock+0.4;else if(move&&clock>=padNext)first=true,padNext=clock+0.12; // held: repeats
+    if(first){
+      if(now.up)turn(cur,1);else if(now.down)turn(cur,-1);
+      else{cur=Math.max(0,Math.min(2,cur+(now.right?1:-1)));snd.step();sayLetter()}
+    }
+    if(edge('hop')&&clock-tableAt>0.4)save();
+    return;
+  }
+  if(edge('hop')){
+    press();
+    // some browsers do not take a gamepad button as the gesture that allows sound
+    if(!padAsked&&!muted)setTimeout(function(){if(ac&&ac.state!=='running'&&!padAsked){padAsked=true;note(L.padSound)}},500);
+  }
+  if(!now.hop&&was.hop)release();
+  if(edge('pause')){if(state==='paused')resume();else pause()}
+}
+addEventListener('gamepadconnected',function(){note(L.padOn)});
+addEventListener('gamepaddisconnected',function(){pause();note(L.padOff)});
+
 bb.addEventListener('click',function(){view=view==='run'?'all':'run'});
 /* The browser's own share sheet where there is one (phones), else the clipboard. The link has the
    final slash because the Worker drops the query string when it redirects to add it. */
@@ -729,25 +969,27 @@ lb.addEventListener('click',function(){
   words();
 });
 words();
+/* The last finger that went down is the one that holds the hop, so a second finger resting on
+   the glass neither starts nor ends it by lifting. A lost touch (pointercancel) always lets go. */
+var finger=null;
+addEventListener('contextmenu',function(e){if(!panel.open)e.preventDefault()}); // a long press is a high hop
 addEventListener('pointerdown',function(e){
+  if(e.button>0)return;
   e.preventDefault();
   var r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,py=(e.clientY-r.top)/r.height*H;
-  // the speaker sits on the canvas, so it is tested here; a tap on it must not also hop
-  if(px>=SPK.x&&px<SPK.x+SPK.w&&py>=SPK.y&&py<SPK.y+SPK.h){audio();setMuted(!muted);return}
-  if(px>=CON.x&&px<CON.x+CON.w&&py>=CON.y&&py<CON.y+CON.h){toggleContrast();return}
   if(state==='enter'){tapEntry(px,py-25);return}
-  press();
+  finger=e.pointerId;press();
 });
-addEventListener('pointerup',release);addEventListener('pointercancel',release);
-addEventListener('blur',function(){release();if(state==='run')state='paused'});
-document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='run')state='paused'});
+['pointerup','pointercancel'].forEach(function(n){addEventListener(n,function(e){if(e.pointerId===finger)release()})});
+addEventListener('blur',function(){release();pause()});
+document.addEventListener('visibilitychange',function(){if(document.hidden)pause()});
 addEventListener('resize',resize);
 
 var last=0;
 function loop(t){
   var dt=Math.min(0.05,(t-last)/1000||0);last=t;
   for(var n=Math.ceil(dt/0.008),i=0;i<n;i++)update(dt/n);
-  draw();syncUI();requestAnimationFrame(loop);
+  gamepad();draw();syncUI();requestAnimationFrame(loop);
 }
 pickTheme();reset();resize();loadBoard();requestAnimationFrame(loop);
 })();

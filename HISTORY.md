@@ -160,3 +160,12 @@ turn them off.*
   path of the API and not in a query string, because the live Worker was seen
   dropping the query when it redirects to add the final slash. Checked with
   `pg-mem` and by playing in headless Chrome against a stubbed API.
+- SEMTR-25 to SEMTR-28 and SEMTR-34 made the game easier to play for more people:
+  assist mode, reduced motion, screen reader and keyboard, one-tap hop and chosen
+  keys, and captions for the sounds, in an options panel that is a plain
+  `<dialog>`. The three icons are still drawn on the canvas, with a real button
+  over each. A 2 s night fade for reduced motion was tried and rejected: halfway,
+  everything is the same grey and the obstacles disappear, so it stays day.
+- SEMTR-24 and SEMTR-35 are built (pause button, count of 3, 2, 1, touch fixes,
+  controller support) and checked with emulated touch and a simulated pad. Both
+  stay open until someone tries them on a real phone and a real controller.

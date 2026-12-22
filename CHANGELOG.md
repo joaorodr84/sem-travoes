@@ -20,6 +20,18 @@ does now, not how it was built.
 - A streak on the start screen: how many days in a row you finished a daily run.
 - A share button on the high score screen. It sends your score and a link to the
   very same course, so a friend can try to beat you.
+- A pause button on the screen, for phones, next to the contrast icon.
+- An options panel, under the game, with:
+  - an assist mode with half the top speed, whose scores stay on the device;
+  - a hop that is always high, so nothing has to be held down;
+  - less motion: clouds, ground and snow stand still and the screen does not turn
+    to night. It starts on if the device asks for reduced motion;
+  - captions for the sounds, shown by default when the sound is off;
+  - a key of your choice to hop and another to pause;
+  - the seasonal theme on or off.
+- Screen readers read the menus, the results and the high score screens, and every
+  button can be reached with the Tab key.
+- The game can be played with a controller.
 - An online high score also keeps the country, the length of the run and, for 30
   days, the IP address, to help spot cheating. None of it is shown to anyone in
   the game, and a notice on the initials screen says what is stored.
@@ -28,6 +40,14 @@ does now, not how it was built.
 
 - The start screen opens on the daily course instead of a free run. The game
   remembers the last choice.
+- After a pause the game counts 3, 2, 1 before it moves again, so the tap that
+  resumes is not a hop into an obstacle.
+
+### Fixed
+
+- Crashing while day turned to night left the screen stuck between the two.
+- Letting go of any other key, or lifting a second finger, no longer cuts a high
+  hop short.
 
 ## [1.2.0] - 2026-12-22
 

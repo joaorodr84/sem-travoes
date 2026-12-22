@@ -10,22 +10,22 @@ reused, and never renumbered.
 | ID | Task | Status | Commit |
 | --- | --- | --- | --- |
 | SEMTR-17 | Promote the other games on the game-over screen | open | |
-| SEMTR-24 | Check the touch controls and the pause | open | |
-| SEMTR-25 | Assist mode: a slower game | open | |
-| SEMTR-26 | Reduced motion | open | |
-| SEMTR-27 | Screen reader and keyboard | open | |
-| SEMTR-28 | Jump input options | open | |
+| SEMTR-24 | Check the touch controls and the pause | open (built, needs a real phone) | |
 | SEMTR-29 | Ghost of your best run | open | |
 | SEMTR-30 | Stats screen | open | |
 | SEMTR-31 | Near-miss bonus | open | |
 | SEMTR-32 | Chair skins | open | |
-| SEMTR-34 | Visual cues for the sounds | open | |
-| SEMTR-35 | Gamepad support | open | |
+| SEMTR-35 | Gamepad support | open (built, needs a real controller) | |
 
 ## Done
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-34 | Visual cues for the sounds | done | 2026-12-22 |
+| SEMTR-28 | Jump input options | done | 2026-12-22 |
+| SEMTR-27 | Screen reader and keyboard | done | 2026-12-22 |
+| SEMTR-26 | Reduced motion | done | 2026-12-22 |
+| SEMTR-25 | Assist mode: a slower game | done | 2026-12-22 |
 | SEMTR-36 | Weekly special course | done | 2026-12-22 |
 | SEMTR-33 | Daily streak | done | 2026-12-22 |
 | SEMTR-23 | Share button | done | 2026-12-22 |

@@ -23,64 +23,15 @@ control), cross-promote our own games.
 
 ## [P2] SEMTR-24: Check the touch controls and the pause
 
-A testing task first, with fixes where it finds gaps. Do it on a real phone and
-in the browser's device emulation.
+Built and checked in Chrome's touch emulation: short and long hops, the double hop
+with two taps, a second finger, a finger that slides off or is cancelled, icons of
+at least 44 px, rotation in the middle of a run, the pause icon and its count of 3,
+2, 1. **Left: ten minutes on a real phone**, best an iPhone and an Android:
 
-- Hop, hold for a higher hop, the double hop after 1000 points with two taps, and
-  letting go: `pointerup` and `pointercancel` must always release.
-- Two fingers, a finger that slides off the canvas, a long press (no context
-  menu, no text selection), pinch zoom and double-tap zoom (none while playing),
-  pull-to-refresh and scrolling.
-- The speaker and contrast icons must not also hop; they must be big enough to
-  hit with a thumb (about 44 px on screen, not on the 800 px canvas).
-- Portrait and landscape, rotating in the middle of a run.
-- Entering initials by touch (`tapEntry`).
-- **Known gap:** pause exists only on the `P` key, on losing focus and on a
-  hidden tab, so on a phone a run cannot be paused on purpose. Add a pause
-  control (an icon next to the speaker) and a clear way to resume, with a short
-  count-in so that the resume tap does not become a hop into an obstacle.
-- Report what was checked and what was fixed in the commit body.
-
-## [P3] SEMTR-25: Assist mode: a slower game
-
-For people who find 1100 px/s too fast.
-
-- An option to cap the top speed (and perhaps slow the climb to it), saved under
-  `wheelrun-assist`. Obstacles must stay passable at the capped speed, which is
-  easier than at 1100, but the car's width is derived from `speed` (see `spawn()`).
-- Its scores are **local only**: the server's plausibility rules assume the
-  normal speeds (`scores.js`, copies of the numbers in `index.html`), and a slow
-  run must not share a table with normal ones. The game-over screen says so.
-- No daily or shared board for assisted runs.
-
-## [P3] SEMTR-26: Reduced motion
-
-- Follow `prefers-reduced-motion: reduce`, with a toggle like the contrast one
-  (default from the system, saved under `wheelrun-motion`).
-- First list what moves: the day/night fade, the clouds, the screen flashes, the
-  double-hop notice. Then decide what stops or gets calmer. The run itself (the
-  obstacles coming at you) is the game and does not change.
-
-## [P3] SEMTR-27: Screen reader and keyboard
-
-- The canvas only has an `aria-label`. Add an `aria-live` region (visually
-  hidden) that says the state: ready, paused, game over with the score, new high
-  score, double hop unlocked. Not every point: it would talk over everything.
-- Every control reachable and usable by keyboard (speaker, contrast, language,
-  and the new buttons), with a visible focus ring that works in high contrast.
-- The game itself needs sight and timing; say honestly in the help what is not
-  possible, instead of promising it.
-
-## [P3] SEMTR-28: Jump input options
-
-- Hold-for-higher-hop is a hard thing to do for some hands: an option for a
-  fixed hop height, so a tap is enough (the double hop stays).
-- Remappable keys: choose the hop key and the pause key, saved with the
-  `wheelrun-` prefix. `Space`, `↑` and `Enter` keep working by default.
-- A way to open these options on touch too, not only on the keyboard.
-- Same rule as SEMTR-25 for scores: if a fixed hop height makes the game easier
-  in a way the server cannot know, decide whether those runs may use the shared
-  tables.
+- A long press opens no menu and selects nothing; double tap and pinch do not zoom;
+  pulling down does not reload the page.
+- The sound works after the first tap, and the options panel scrolls.
+- Initials by touch, and the share button opens the phone's own sheet.
 
 ## [P3] SEMTR-29: Ghost of your best run
 
@@ -150,31 +101,8 @@ Unlockable looks for the chair, saved locally, unlocked at score milestones.
 - Announce an unlock on the game-over screen (a sound from the engine, a line in
   `TEXT`), like the double hop.
 
-## [P3] SEMTR-34: Visual cues for the sounds
-
-For players who cannot hear, or play with the sound off (people play at work).
-
-- Every sound in the `snd` table gets a matching visual, shown even when muted:
-  a short caption or an icon near the cause (the pigeon, the poop, the unlock,
-  the crash, the top 10). Decide a list first, one line per sound.
-- An option (`wheelrun-cues`) to turn the cues on or off. Default: on when muted,
-  off otherwise, which is the case that needs them most.
-- Not just colour or flashing: no flashing faster than 3 times a second, and it
-  must follow reduced motion (SEMTR-26) and high contrast.
-- Captions in `TEXT`, PT/EN (for example "(arrulho)" and "(coo)").
-
 ## [P3] SEMTR-35: Gamepad support
 
-- Use the browser Gamepad API: poll in `loop()`. A face button hops (and holding
-  it is the higher hop, like holding the key), another does the pause, the
-  d-pad and stick enter the initials.
-- Go through `press()` and `release()`, so everything that works for the keyboard
-  works the same, including the double hop.
-- Check that a gamepad press unlocks the audio context (`press()` creates it;
-  some browsers do not count a gamepad as a user gesture) and, if not, say so on
-  screen once.
-- Show on screen that a pad is connected. Do not pause on a disconnect without
-  saying it.
-- Test on at least one real controller (a standard mapping), and write what was
-  and was not tested in the commit body.
-- Better after SEMTR-24, which adds a real pause control.
+Built and checked with a simulated pad: hop, pause, initials, connecting and
+disconnecting. **Left: try one real controller**, and see whether a controller
+button is enough to start the sound (if not, the game says so once).
