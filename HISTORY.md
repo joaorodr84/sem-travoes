@@ -102,3 +102,11 @@ turn them off.*
   `AudioContext`: the hop makes one oscillator, `M` mutes and saves `1`,
   unmuting plays a blip and saves `0`, and hopping while muted makes none. Not
   yet checked by ear in a real browser.
+- SEMTR-13 added the rest of the sounds in the same `snd` table, with a `noise()`
+  helper for low-passed noise bursts and `melody()` for note runs: double hop,
+  landing (scaled by landing speed, silent below 200 px/s), crash, the unlock
+  arpeggio at score 1000, the pigeon coo (when it comes into view, higher and
+  quicker for the fast ones), the poop squelch and plop, the initials ticks,
+  confirm and refusal buzz, and the top 10 arpeggio. Checked with the same
+  headless harness (each sound fires once, in the right order); not yet judged
+  by ear in a real browser, so loudness and taste are unchecked.
