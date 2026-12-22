@@ -5,6 +5,8 @@ does now, not how it was built.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
 ### Added
 
 - The version number, at the bottom of the options panel.
