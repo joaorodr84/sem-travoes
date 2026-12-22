@@ -14,7 +14,7 @@ does now, not how it was built.
 - The game has sound. The M key or a button under the game mutes it, and the
   choice is remembered. There are sounds for:
   - the hop (including the automatic hop when the key is held down), the double
-    hop and the landing;
+    hop;
   - crashing, and the double hop becoming available at 1000 m;
   - a pigeon coming into view, a pigeon pooping and the poop landing;
   - typing initials (a tick for each letter, a step when the cursor moves),

@@ -35,7 +35,7 @@ Every sound is made in the browser with the Web Audio API, so there are no sound
 files. The game is quiet until the first hop, because browsers only allow sound
 after a key press or a tap. The choice to mute is remembered.
 
-There is a sound for the hop, the double hop, landing, crashing, the double hop
+There is a sound for the hop, the double hop, crashing, the double hop
 becoming available at 1000 m, a pigeon coming into view, a pigeon pooping (and
 the poop landing), typing initials, saving them, and getting into the top 10.
 

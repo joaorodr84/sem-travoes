@@ -110,3 +110,6 @@ turn them off.*
   confirm and refusal buzz, and the top 10 arpeggio. Checked with the same
   headless harness (each sound fires once, in the right order); not yet judged
   by ear in a real browser, so loudness and taste are unchecked.
+- SEMTR-14 removed the landing sound again: the owner listened to it and did not
+  like it, so the `land` entry and its call are gone and the hop on a held key
+  is unchanged. Checked with the same headless harness; not judged by ear.
