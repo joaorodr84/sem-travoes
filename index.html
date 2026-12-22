@@ -49,7 +49,9 @@ div{text-align:center}
 button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 /* the row wraps here, so keep the room for it: the game must not jump when a button appears */
 @media (max-width:920px){#ui{min-height:84px}}
-@media (max-height:480px){#ui button{padding:5px 9px;font-size:12px}#ui{min-height:32px}#help{display:none}}
+@media (max-width:480px){#ui{min-height:128px}}
+/* a phone on its side has room for one row only: it scrolls sideways instead of wrapping */
+@media (max-height:480px){#ui{min-height:0;box-sizing:border-box;max-width:100%;padding:4px 6px;margin-top:4px;flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;touch-action:pan-x}#ui button{padding:5px 9px;font-size:12px;flex:none}#help{display:none}}
 p{margin:16px;text-align:center;opacity:.6}
 :root[data-contrast] p{opacity:1}
 </style>
@@ -62,6 +64,7 @@ p{margin:16px;text-align:center;opacity:.6}
 <div id="modes" role="group"></div>
 <button id="board" type="button" hidden></button>
 <button id="share" type="button" hidden></button>
+<button id="stats" type="button"></button>
 <button id="opts" type="button"></button>
 <button id="lang" type="button">English</button>
 </div>
@@ -125,6 +128,7 @@ var snd={
   // a wet squelch when it lets go, and a plop when it lands
   poop:function(){noise(0.22,0.7,700,150);tone(150,60,0.22,'sawtooth',0.4)},
   plop:function(){tone(420,120,0.07,'sine',0.7)},
+  near:function(){tone(880,1320,0.08,'triangle',0.6)}, // the +5 on screen is its caption
   tick:function(){tone(900,900,0.03,'square',0.3)},
   step:function(){tone(600,600,0.03,'square',0.25)},
   ok:function(){melody([660,990],0.07,0.09,'square',0.4)},
@@ -172,13 +176,13 @@ function newRun(){
 var runs=0;
 function finish(){
   mine=null;warn=0;cur=0;tableAt=clock;view=table();
-  var top=qualifies(score());
+  var top=qualifies(total());
   state=top?'enter':'table';
   if(top)snd.top();
 }
 function save(){
   if(!initials().trim()||BLOCKED.indexOf(initials().trim())>=0){warn=clock+2;snd.no();return}
-  mine={n:initials(),s:score(),d:Date.now()};
+  mine={n:initials(),s:total(),d:Date.now()};
   var own=(view==='easy'?easyScores:view==='run'?local:scores).concat(mine).sort(function(a,b){return b.s-a.s||a.d-b.d}).slice(0,10);
   if(view==='easy'){easyScores=own;write('wheelrun-scores-assist',own)}
   else if(view==='run'){local=own;write('wheelrun-scores-'+seed,own)}else{scores=own;write('wheelrun-scores',own)}
@@ -233,9 +237,10 @@ var opt={
   assist:flag('assist',false), // caps the speed at EASY; see `easy`
   calm:flag('motion',wants('(prefers-reduced-motion: reduce)')),
   fixed:flag('fixed',false), // a tap is a full hop. Fair in the shared tables: holding gives the same hop
+  ghost:flag('ghost',true), // the key wheelrun-ghost is the switch; the runs are in wheelrun-ghost-<seed>
   theme:flag('theme',true)
 };
-var KEYNAME={assist:'assist',calm:'motion',fixed:'fixed',theme:'theme'};
+var KEYNAME={assist:'assist',calm:'motion',fixed:'fixed',ghost:'ghost',theme:'theme'};
 var cueMode='auto';try{cueMode=localStorage.getItem('wheelrun-cues')||'auto'}catch(e){}
 var keys=read('wheelrun-keys',{}); // extra keys chosen by the player: {hop:{c:code,t:name},pause:{...}}
 /* Half the top speed (SEMTR-25). The course stays the same, so there is twice the time between
@@ -308,7 +313,8 @@ function resize(){
 function reset(){
   easy=opt.assist;dates();seed=course();rnd=generator(seed);twist=twistOf(seed);
   local=mode==='free'?[]:read('wheelrun-scores-'+seed,[]);best=mode==='free'?+read('wheelrun-best',0)||0:+read('wheelrun-best-'+seed,0)||0;boardSeed=null;
-  y=0;vy=0;speed=290;dist=0;night=dark=twist&&twist.n==='night'?1:0;used=false;after=0;fanfare=false;obs=[];at=AHEAD+320;
+  y=0;vy=0;speed=290;dist=0;night=dark=twist&&twist.n==='night'?1:0;used=false;after=0;fanfare=false;obs=[];at=AHEAD+320;bonus=0;plus=-9;trail='';unlocked='';
+  ghost=mode==='free'||easy?null:read('wheelrun-ghost-'+seed,null);
   specks=[];for(var i=0;i<40;i++)specks.push({x:Math.random()*800,y:GY+5+Math.random()*22,w:1+Math.random()*5});
   clouds=[{x:260,y:85},{x:620,y:115}];
 }
@@ -328,12 +334,18 @@ var TEXT={
       assist:['Modo assistido','Metade da velocidade máxima. Os recordes ficam só neste aparelho.'],
       fixed:['Salto sempre alto','Um toque basta, sem manter a tecla ou o dedo.'],
       calm:['Menos movimento','Nuvens, chão e neve parados, e o ecrã não muda para a noite.'],
+      ghost:['Fantasma','Mostra a tua melhor corrida no mesmo percurso (do dia, da semana ou de um desafio).'],
       theme:['Tema da época','Por exemplo, o Natal.']},
     cues:['Legendas dos sons','Escreve no ecrã o que se ouve.'],cueModes:{auto:'Quando o som está desligado',on:'Sempre',off:'Nunca'},
     keyHop:'Outra tecla para saltar',keyPause:'Outra tecla para a pausa',keyNone:'escolher',keyWait:'carrega numa tecla…',keyClear:'Tirar',keyTaken:'essa tecla já tem uso',
     keysNote:'Espaço, ↑, Enter e P continuam a funcionar.',
     honest:'Os menus e os resultados são lidos por leitores de ecrã. O jogo em si precisa de ver o ecrã e de reagir a tempo: ainda não há forma de o jogar só pelo som.',
     heard:{hop:'(salto)',hop2:'(salto duplo)',crash:'(estrondo)',unlock:'(fanfarra)',coo:'(arrulho)',poop:'(pombo a largar)',plop:'(ploc)',ok:'(guardado)',no:'(recusado)',top:'(fanfarra)'},
+    stats:'Estatísticas',statRuns:'Corridas',statDist:'Distância total',statBest:'Melhor corrida',streakName:'Dias seguidos (agora / máximo)',statEnds:'O que acabou contigo',
+    statNote:'Contado e guardado só neste aparelho.',reset:'Apagar estatísticas',resetSure:'Apagar mesmo? Toca outra vez',
+    ends:{curb:['Lancis','Rebaixados, só no projeto.'],cone:['Cones','Estava só a guardar lugar.'],bin:['Caixotes do lixo','O passeio é deles.'],stairs:['Escadas','«São só três degraus!»'],
+      cart:['Carrinhos de compras','Foi só um minutinho.'],cones:['Cones aos pares','Obras sem data para acabar.'],pigeon:['Pombos','Esses, ao menos, voam.'],poop:['Cocós de pombo','Dizem que dá sorte.'],car:['Carros no passeio','Com os quatro piscas ligados.']},
+    lookName:'Enfeite da cadeira',lookHow:'Desbloqueia-se com a tua melhor pontuação.',unlocked:'NOVO ENFEITE:',looks:{none:'Nenhum',bell:'Campainha',flag:'Bandeirola',star:'Estrela na roda',scarf:'Cachecol'},
     padOn:'COMANDO LIGADO',padOff:'COMANDO DESLIGADO',padSound:'TOCA NO ECRÃ OU NUMA TECLA PARA TERES SOM',
     modes:{day:'Do dia',week:'Da semana',free:'Livre',link:'Desafio'},modesLabel:'Percurso',
     dayTable:'PERCURSO DO DIA',weekTable:'PERCURSO DA SEMANA',freeTitle:'PERCURSO LIVRE',linkTitle:'DESAFIO:',
@@ -360,12 +372,18 @@ var TEXT={
       assist:['Assist mode','Half the top speed. The scores stay on this device.'],
       fixed:['Always hop high','A tap is enough, without holding the key or the finger.'],
       calm:['Less motion','Clouds, ground and snow stand still, and the screen does not turn to night.'],
+      ghost:['Ghost','Shows your best run on the same course (daily, weekly or a challenge).'],
       theme:['Seasonal theme','Christmas, for example.']},
     cues:['Sound captions','Writes on the screen what can be heard.'],cueModes:{auto:'When the sound is off',on:'Always',off:'Never'},
     keyHop:'Another key to hop',keyPause:'Another key to pause',keyNone:'choose',keyWait:'press a key…',keyClear:'Remove',keyTaken:'that key is already in use',
     keysNote:'Space, ↑, Enter and P keep working.',
     honest:'Screen readers read the menus and the results. The game itself needs sight and quick reactions: there is no way yet to play it by sound alone.',
     heard:{hop:'(hop)',hop2:'(double hop)',crash:'(crash)',unlock:'(fanfare)',coo:'(coo)',poop:'(pigeon letting go)',plop:'(plop)',ok:'(saved)',no:'(refused)',top:'(fanfare)'},
+    stats:'Statistics',statRuns:'Runs',statDist:'Total distance',statBest:'Best run',streakName:'Days in a row (now / longest)',statEnds:'What ended you',
+    statNote:'Counted and kept on this device only.',reset:'Erase statistics',resetSure:'Really erase? Tap again',
+    ends:{curb:['Curbs','Dropped, but only on the plans.'],cone:['Cones','Just saving a parking space.'],bin:['Bins','The pavement is theirs.'],stairs:['Stairs','"It is only three steps!"'],
+      cart:['Shopping carts','Only for a minute.'],cones:['Cones in pairs','Road works with no end date.'],pigeon:['Pigeons','At least they can fly.'],poop:['Pigeon poop','They say it brings luck.'],car:['Cars on the pavement','With the hazard lights on.']},
+    lookName:'Chair decoration',lookHow:'Unlocked by your best score.',unlocked:'NEW DECORATION:',looks:{none:'None',bell:'Bell',flag:'Pennant',star:'Star on the wheel',scarf:'Scarf'},
     padOn:'CONTROLLER CONNECTED',padOff:'CONTROLLER DISCONNECTED',padSound:'TAP THE SCREEN OR PRESS A KEY FOR SOUND',
     modes:{day:'Daily',week:'Weekly',free:'Free run',link:'Challenge'},modesLabel:'Course',
     dayTable:'DAILY COURSE',weekTable:'WEEKLY COURSE',freeTitle:'FREE RUN',linkTitle:'CHALLENGE:',
@@ -429,7 +447,68 @@ function pigeon(o,r){
   return 730*0.95*(1-1/o.f); // the room the poop needs, as on an 800 px screen
 }
 var said=-1;
+/* score() is the distance, and the night, the double hop and the car hang from it. The bonus is
+   kept apart so that it moves none of them; total() is what counts in the tables. */
+var bonus=0,plus=-9;
 function score(){return Math.floor(dist/25)}
+function total(){return score()+bonus}
+/* A near miss (SEMTR-31): clearing an obstacle with 10 px or less to spare is worth 5 points. The
+   press that does it has a window of about 40 ms (2 or 3 frames) at any speed, and a random good
+   hop gets it 1 time in 10 at 1100 px/s. Only for what is hopped over, never the poop: at most
+   one per spawned obstacle, which is what scores.js counts on. */
+var NEAR=10,BONUS=5;
+function clearance(o){
+  if(o.n==='poop'||o.f||o.paid)return;
+  var top=o.b+o.h-4;
+  [[PX-20,y+2,PX+28],[PX-12,y+38,PX+6]].forEach(function(b){if(b[2]>o.x+3&&b[0]<o.x+o.w-3)o.spare=Math.min(o.spare===undefined?999:o.spare,b[1]-top)});
+  if(o.x+o.w-3<=PX-20){o.paid=true;if(o.spare<=NEAR){bonus+=BONUS;plus=clock;snd.near()}}
+}
+
+/* ---- ghost ----
+   Your best run on this course, drawn faintly (SEMTR-29). At the same point of the course both
+   runs have the same speed, so the ghost is always level with you and only its hops differ: it is
+   kept as one height every 12 px of street, not as heights in time, so the frame rate and pauses
+   cannot make it drift. One character each (3 px steps): about 2 KB for 1000 points. */
+var GSTEP=12,trail='',ghost=null;
+function record(){while(trail.length*GSTEP<=dist)trail+=String.fromCharCode(48+Math.round(Math.max(0,y)/3))}
+function ghostY(){
+  if(!ghost||dist>ghost.end)return null;
+  var i=Math.floor(dist/GSTEP),a=(ghost.y.charCodeAt(i)||48)-48,b=(ghost.y.charCodeAt(i+1)||48)-48;
+  return 3*(a+(b-a)*(dist/GSTEP-i));
+}
+
+/* ---- statistics ---- counted when a run ends, so a closed tab counts nothing (SEMTR-30) */
+function noStats(){return {runs:0,dist:0,best:0,by:{}}}
+var stats=read('wheelrun-stats',null)||noStats();
+function countRun(o){
+  stats.runs++;stats.dist+=score();stats.best=Math.max(stats.best,total());
+  stats.by[o.n]=(stats.by[o.n]||0)+1;write('wheelrun-stats',stats);
+}
+
+/* ---- looks for the chair ----
+   Unlocked by the best score on this device (SEMTR-32). It can be faked in localStorage, and that
+   is fine: it is only a drawing. It never changes hit() or the size of the hero. */
+var LOOKS=[{n:'none',at:0},{n:'bell',at:300},{n:'flag',at:700},{n:'star',at:1200},{n:'scarf',at:2000}];
+var look='none',unlocked='',topEver=Math.max(+read('wheelrun-top',0)||0,+read('wheelrun-best',0)||0);
+try{look=localStorage.getItem('wheelrun-skin')||'none'}catch(e){}
+function isOpen(l){return topEver>=l.at}
+if(!LOOKS.some(function(l){return l.n===look&&isOpen(l)}))look='none';
+function unlock(){
+  var before=topEver;unlocked='';if(total()<=before)return;
+  topEver=total();write('wheelrun-top',topEver);
+  LOOKS.forEach(function(l){if(l.at>before&&l.at<=topEver)unlocked=l.n});
+  if(unlocked)setTimeout(function(){snd.unlock()},700); // after the crash, not on top of it
+}
+function drawLook(){ // on the hero, whose wheel is at (-6,-17); y grows downwards
+  var wave=opt.calm?0:Math.sin(clock*7);
+  if(look==='bell'){g.fillStyle=ink;g.beginPath();g.arc(15,-43,6,Math.PI,TAU);g.fill();path([8,-42,22,-42],2);circle(15,-39.5,1.8,true)}
+  if(look==='flag'){path([-15,-24,-27,-96],2);path([-27,-96,-52,-89+wave*3,-24.5,-80],0,ink,true)}
+  if(look==='star'){
+    var pts=[];for(var i=0;i<10;i++){var a=rot+i*Math.PI/5,r=i%2?4:10;pts.push(-6+r*Math.sin(a),-17-r*Math.cos(a))}
+    path(pts,0,bg,true);
+  }
+  if(look==='scarf'){path([-13,-55,3,-55],6);path([-9,-56,-22,-58+wave*2,-32,-52-wave*3,-42,-56+wave*4],5)}
+}
 
 function press(){
   audio();
@@ -475,6 +554,7 @@ function update(dt){
     y+=vy*dt;
     if(y<=0){y=0;vy=0;used=false;if(held){vy=V0;snd.hop()}}
   }
+  record();
   while(dist+W+20-PX>=at)spawn();
   var fallen=[];
   obs.forEach(function(o){
@@ -487,10 +567,12 @@ function update(dt){
   obs=obs.filter(function(o){return o.x+o.w>-10});
   specks.forEach(function(s){s.x-=speed*dt;if(s.x<0)s.x+=800});
   if(!opt.calm)clouds.forEach(function(c){c.x-=speed*dt*0.12;if(c.x<-60){c.x=W+40;c.y=70+Math.random()*60}});
-  if(obs.some(hit)){
+  var wall=obs.filter(hit)[0];
+  if(!wall)obs.forEach(clearance);
+  else{
     state='over';overAt=clock;held=false;snd.crash();said=(said+1)%L.phrases.length;
-    if(!easy&&score()>best){best=score();write(mode==='free'?'wheelrun-best':'wheelrun-best-'+seed,best)}
-    remember();countDay();
+    if(!easy&&total()>best){best=total();write(mode==='free'?'wheelrun-best':'wheelrun-best-'+seed,best);if(mode!=='free')write('wheelrun-ghost-'+seed,{y:trail,end:Math.floor(dist)})}
+    remember();countDay();countRun(wall);unlock();
   }
 }
 
@@ -583,8 +665,8 @@ function wheel(x,yy,r,a){
   g.restore();
 }
 /* The hand-drawn Deficientezinho, in one colour */
-function hero(){
-  g.save();g.translate(PX,GY-y);
+function hero(faint){
+  g.save();g.translate(PX,GY-(faint===undefined?y:faint));
   g.lineCap='round';g.lineJoin='round';
   wheel(-6,-17,17,rot);wheel(24,-6,6,rot*2.4);
   path([-6,-33,20,-36,26,-15],8);                      // legs
@@ -604,6 +686,7 @@ function hero(){
     circle(-3,-75,2.2,true);circle(4,-75,2.2,true);
     g.strokeStyle=ink;g.lineWidth=(2)*bold;g.beginPath();g.arc(-2,-70,6.5,0.35,1.45);g.stroke();
   }
+  if(!faint)drawLook();
   if(theme&&theme.hat)theme.hat();
   g.restore();
 }
@@ -659,7 +742,7 @@ function obstacle(o){
 function pad(n){return ('00000'+n).slice(-5)}
 function label(t,x,yy,size,align){g.fillStyle=ink;g.font='bold '+size+'px ui-monospace,Menlo,Consolas,monospace';g.textAlign=align||'center';g.fillText(t,x,yy)}
 function drawEntry(){
-  label(L.newHigh,W/2,34,22);label(pad(score())+' m',W/2,60,18);
+  label(L.newHigh,W/2,34,22);label(pad(total())+' m',W/2,60,18);
   letters.forEach(function(n,i){
     var x=W/2+(i-1)*80;
     path([x-13,104,x,90,x+13,104],0,ink,true);
@@ -695,7 +778,7 @@ function drawTable(){
     g.fillStyle=e&&e===mine?bg:(e?ink:soft);
     g.fillText(('  '+(i+1)).slice(-2)+'  '+(e?e.n+'  '+pad(e.s)+' m':'---  -----'),x,yy);
   }
-  if(!mine)label(L.yours+' '+pad(score())+' m',W/2,236,13);
+  if(!mine)label(L.yours+' '+pad(total())+' m',W/2,236,13);
   label(L.play,W/2,266,13);
 }
 /* The switches in the top left corner. They are drawn with the game, so they follow the night, and
@@ -760,11 +843,19 @@ function draw(){
   if(theme&&theme.back)theme.back();
   path([0,GY+1,W,GY+1],1.5);
   if(!opt.calm){g.fillStyle=soft;specks.forEach(function(s){g.fillRect(s.x,s.y,s.w,1.5)})}
+  if(ghost&&opt.ghost&&state!=='ready'){
+    var gy=ghostY(),solid=ink;ink=soft; // the soft colour and not transparency: the parts overlap
+    if(gy!==null)hero(gy);
+    var fx=PX+ghost.end-dist; // where it ended: a small flag, thin, so nobody takes it for an obstacle
+    if(fx>-20&&fx<W+20){path([fx,GY,fx,GY-46],1.5);path([fx,GY-46,fx+16,GY-40,fx,GY-34],0,soft,true)}
+    ink=solid;
+  }
   obs.forEach(obstacle);
   hero();
+  if(clock-plus<0.8)label('+'+BONUS,PX+44,GY-Math.min(y,150)-84,16); // still, so it needs no motion
   var tops=easy?[easyScores,[]]:[ranked()?local:mode==='free'?scores:[],(ranked()?boardSeed:mode==='free'?boardAll:null)||[]];
   var hi=Math.max(easy?0:best,tops[0].length?tops[0][0].s:0,tops[1].length?tops[1][0].s:0);
-  label((hi?'HI '+pad(hi)+' m   ':'')+pad(score())+' m',W-14,24,15,'right');
+  label((hi?'HI '+pad(hi)+' m   ':'')+pad(total())+' m',W-14,24,15,'right');
   // part of the top bar, on its own row so it never meets the score on a narrow screen; 100 m is about 4 s
   if(playing()&&score()>=1000&&score()<1100){
     g.fillStyle=bg;g.strokeStyle=ink;g.lineWidth=(2)*bold;g.beginPath();g.rect(W/2-112,36,224,40);g.fill();g.stroke();
@@ -776,7 +867,7 @@ function draw(){
     if(theme===THEMES.natal)label(L.natal,W/2,88,13)}
   if(state==='paused'){label(L.paused,W/2,140,18);label(L.resumeHow,W/2,164,12)}
   if(state==='count')label(String(Math.ceil((countEnd-clock)*2)),W/2,150,34);
-  if(state==='over'){label(L.phrases[Math.max(0,said)],W/2,105,24);label(L.over,W/2,145,20)}
+  if(state==='over'){label(L.phrases[Math.max(0,said)],W/2,105,24);label(L.over,W/2,145,20);if(unlocked)label(L.unlocked+' '+L.looks[unlocked],W/2,172,12)}
   paintCues();
 }
 
@@ -833,7 +924,7 @@ function syncUI(){ // called on every frame, does something only when a screen c
     b.addEventListener('click',function(){setMode(m)});modesEl.appendChild(b);
   });
   on(bb,state==='table'&&ranked()&&view!=='easy');bb.textContent=view==='run'?L.toAll:L.toRun[mode]||'';
-  on(sb,state==='table');sb.textContent=L.share;ob.textContent=L.options;
+  on(sb,state==='table');sb.textContent=L.share;ob.textContent=L.options;tb.textContent=L.stats;on(tb,still);
   help.textContent=state==='enter'&&!easy?L.privacy:wants('(pointer:coarse)')?L.helpTouch:L.help;
   names();on(pb,playing());pb.setAttribute('aria-label',state==='paused'?L.resume:L.pause);
   if(state!==told){told=state;announce()}
@@ -849,9 +940,9 @@ function sayLetter(){say(L.letter+' '+(cur+1)+': '+(letters[cur]===26?L.space:ch
 function announce(){
   if(state==='ready')say(L.title+'. '+L.start);
   if(state==='paused')say(L.paused+'. '+L.resumeHow);
-  if(state==='over')say(L.phrases[Math.max(0,said)]+' '+L.yours+': '+score()+' '+L.points);
-  if(state==='enter')say(L.newHigh+': '+score()+' '+L.points+'. '+L.howType);
-  if(state==='table')say((mine?L.newHigh:L.yours)+': '+score()+' '+L.points+'. '+L.play);
+  if(state==='over')say(L.phrases[Math.max(0,said)]+' '+L.yours+': '+total()+' '+L.points+(unlocked?'. '+L.unlocked+' '+L.looks[unlocked]:''));
+  if(state==='enter')say(L.newHigh+': '+total()+' '+L.points+'. '+L.howType);
+  if(state==='table')say((mine?L.newHigh:L.yours)+': '+total()+' '+L.points+'. '+L.play);
 }
 /* the three switches on the canvas */
 var pb=document.getElementById('pau'),stage=document.getElementById('stage');
@@ -869,7 +960,7 @@ document.getElementById('con').addEventListener('click',toggleContrast);
 pb.addEventListener('click',function(){if(state==='paused')resume();else pause()});
 
 /* ---- the panel ---- a <dialog>, so focus, Esc and screen readers are the browser's work */
-var panel=document.getElementById('panel'),ob=document.getElementById('opts'),waiting=null;
+var panel=document.getElementById('panel'),ob=document.getElementById('opts'),tb=document.getElementById('stats'),waiting=null;
 function el(tag,text,parent){var n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.appendChild(n);return n}
 function what(t,parent){var s=el('span','',parent);s.className='what';s.appendChild(document.createTextNode(t[0]));if(t[1])el('small',t[1],s);return s}
 function tickBox(t,value,change){
@@ -903,12 +994,31 @@ function fillOptions(){
   el('h2',L.options,panel);panel.setAttribute('aria-label',L.options);
   tickBox(L.o.sound,!muted,function(v){audio();setMuted(!v)});
   tickBox(L.o.contrast,contrast,function(){toggleContrast()});
-  ['assist','fixed','calm','theme'].forEach(function(n){tickBox(L.o[n],opt[n],function(v){setOption(n,v)})});
+  ['assist','fixed','calm','ghost','theme'].forEach(function(n){tickBox(L.o[n],opt[n],function(v){setOption(n,v)})});
   choice(L.cues,['auto','on','off'].map(function(m){return [m,L.cueModes[m]]}),cueMode,function(v){cueMode=v;try{localStorage.setItem('wheelrun-cues',v)}catch(e){}});
+  choice([L.lookName,L.lookHow],LOOKS.map(function(l){return [l.n,L.looks[l.n]+(isOpen(l)?'':' ('+l.at+' m)'),!isOpen(l)]}),look,function(v){look=v;try{localStorage.setItem('wheelrun-skin',v)}catch(e){}});
   keyRow('hop',L.keyHop);keyRow('pause',L.keyPause);
   el('p',L.keysNote,panel);el('p',L.honest,panel);el('p',L.privacy,panel);closeButton();
 }
 ob.addEventListener('click',function(){open(fillOptions)});
+function fillStats(){
+  el('h2',L.stats,panel);panel.setAttribute('aria-label',L.stats);
+  var t=el('table','',panel);
+  function row(name,line,n){var r=el('tr','',t),h=el('th','',r);h.scope='row';h.appendChild(document.createTextNode(name));if(line)el('small',line,h);el('td',String(n),r)}
+  row(L.statRuns,'',stats.runs);row(L.statDist,'',stats.dist+' m');row(L.statBest,'',stats.best+' m');
+  row(L.streakName,'',streakNow()+' / '+streak.max);
+  var kinds=Object.keys(stats.by).filter(function(n){return L.ends[n]}).sort(function(a,b){return stats.by[b]-stats.by[a]});
+  if(kinds.length)el('h2',L.statEnds,panel).style.marginTop='20px';
+  t=el('table','',panel);kinds.forEach(function(n){row(L.ends[n][0],L.ends[n][1],stats.by[n])});
+  el('p',L.statNote,panel);
+  var r=el('p','',panel),b=el('button',L.reset,r),sure=false;b.type='button';
+  b.addEventListener('click',function(){ // twice, so one stray tap erases nothing
+    if(!sure){sure=true;b.textContent=L.resetSure;return}
+    stats=noStats();write('wheelrun-stats',stats);open(fillStats);
+  });
+  closeButton();
+}
+tb.addEventListener('click',function(){open(fillStats)});
 panel.addEventListener('keydown',function(e){
   if(!waiting)return;
   e.preventDefault();e.stopPropagation();waiting(e.key==='Escape'?null:e);
@@ -955,7 +1065,7 @@ bb.addEventListener('click',function(){view=view==='run'?'all':'run'});
    final slash because the Worker drops the query string when it redirects to add it. */
 sb.addEventListener('click',function(){
   var base=/^http/.test(location.protocol)?location.origin+location.pathname.replace(/index\.html$/,''):'https://jogar.deficientezinho.pt/sem-travoes/';
-  var url=base+'?seed='+seed,text=L.shareText.replace('#',score());
+  var url=base+'?seed='+seed,text=L.shareText.replace('#',total());
   function copy(){
     var all=text+' '+url;
     if(navigator.clipboard)navigator.clipboard.writeText(all).then(function(){sb.textContent=L.copied;setTimeout(function(){shown=''},2000)},function(){prompt(L.copyThis,all)});

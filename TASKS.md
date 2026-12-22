@@ -11,16 +11,16 @@ reused, and never renumbered.
 | --- | --- | --- | --- |
 | SEMTR-17 | Promote the other games on the game-over screen | open | |
 | SEMTR-24 | Check the touch controls and the pause | open (built, needs a real phone) | |
-| SEMTR-29 | Ghost of your best run | open | |
-| SEMTR-30 | Stats screen | open | |
-| SEMTR-31 | Near-miss bonus | open | |
-| SEMTR-32 | Chair skins | open | |
 | SEMTR-35 | Gamepad support | open (built, needs a real controller) | |
 
 ## Done
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-32 | Chair skins | done | 2026-12-22 |
+| SEMTR-31 | Near-miss bonus | done | 2026-12-22 |
+| SEMTR-30 | Stats screen | done | 2026-12-22 |
+| SEMTR-29 | Ghost of your best run | done | 2026-12-22 |
 | SEMTR-34 | Visual cues for the sounds | done | 2026-12-22 |
 | SEMTR-28 | Jump input options | done | 2026-12-22 |
 | SEMTR-27 | Screen reader and keyboard | done | 2026-12-22 |

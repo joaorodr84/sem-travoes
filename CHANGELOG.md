@@ -32,6 +32,13 @@ does now, not how it was built.
 - Screen readers read the menus, the results and the high score screens, and every
   button can be reached with the Tab key.
 - The game can be played with a controller.
+- Clearing an obstacle by a hair is worth 5 points.
+- The ghost of your best run, drawn faintly, on the daily, weekly and shared
+  courses, with a small flag where it ended. It can be turned off in the options.
+- A statistics panel: runs, distance, best run, days in a row and what ended each
+  run. It stays on the device and can be erased.
+- Four decorations for the chair, unlocked at 300, 700, 1200 and 2000 m: a bell, a
+  pennant, a star on the wheel and a scarf. Choose one in the options.
 - An online high score also keeps the country, the length of the run and, for 30
   days, the IP address, to help spot cheating. None of it is shown to anyone in
   the game, and a notice on the initials screen says what is stored.

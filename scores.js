@@ -27,8 +27,14 @@ function maxScore(seconds) {
   return Math.floor(d / PX_PER_POINT);
 }
 
+// A near miss is worth 5 points on top of the distance (NEAR in index.html), at most once
+// per obstacle, and two obstacles are never less than 0.85 s apart (the gap in spawn()).
+const BONUS = 5;
+const MIN_GAP_S = 0.85;
+const maxBonus = (seconds) => BONUS * Math.ceil(Math.max(0, seconds) / MIN_GAP_S);
+
 // 2% plus 10 points of slack covers rounding and the round trip, nothing more.
-const plausible = (score, seconds) => score <= Math.ceil(maxScore(seconds) * 1.02) + 10;
+const plausible = (score, seconds) => score <= Math.ceil(maxScore(seconds) * 1.02) + 10 + maxBonus(seconds);
 
 // The daily course is named after the day in Portugal and the weekly one after its
 // ISO week, exactly as index.html names them. The server's clock decides which are

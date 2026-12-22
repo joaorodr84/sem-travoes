@@ -100,14 +100,18 @@ after 14 days. The server names the courses exactly as `index.html` does
 (`courses()` in `scores.js`, `dates()` in the page): change them together. Only the
 top 10 of each table is stored: a score that does not make it
 is never written. `scores.js` holds the rules, and its speed numbers (290, +7
-per second, 1100, 25 px per point) are copies of the ones in `index.html`: change
-them together. A score needs a run token (`POST api/run` when the run starts)
+per second, 1100, 25 px per point, 5 per near miss, 0.85 s between obstacles) are
+copies of the ones in `index.html`: change them together. A score needs a run token (`POST api/run` when the run starts)
 and must be possible in the time since: this stops invented scores, not someone
 who plays or waits out the real time. The country is
 Cloudflare's `CF-IPCountry` header and the IP address is personal data: `purge()`
 in `db.js` erases it after 30 days, no API answer or log may contain it, and the
 notice on the initials screen (`privacy` in `TEXT`) says so. Change the notice with the fields. To remove a score by hand, run
 `DELETE FROM sem_travoes.scores WHERE id = <n>` in Railway's Data tab.
+
+In the page, `score()` is the distance, which decides the night, the double hop and
+the car, and `total()` adds the near-miss bonus. Whatever is shown, saved or
+compared is `total()`.
 
 ## Tests
 

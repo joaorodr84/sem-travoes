@@ -49,6 +49,8 @@ Every sound is made in the browser with the Web Audio API, so there are no sound
 files. The game is quiet until the first hop, because browsers only allow sound
 after a key press or a tap. The choice to mute is remembered.
 
+With the sound off, captions under the street say what would be heard.
+
 There is a sound for the hop, the double hop, crashing, the double hop
 becoming available at 1000 m, a pigeon coming into view, a pigeon pooping (and
 the poop landing), typing initials, saving them, and getting into the top 10.
@@ -71,6 +73,19 @@ Pigeons fly 40% faster than the street: about 33% low (hop), 33% in the middle
 (hold to hop) and 34% high (stay down). 14% of all pigeons are high ones that
 drop a poop: pass under the bird, then hop the poop. The things people say show
 up on the game over screen.
+
+Clearing an obstacle with 10 px or less to spare is worth 5 points.
+
+## Extras
+
+- **Ghost:** your best run on the same course, drawn faintly, with a flag where it
+  ended.
+- **Estatísticas / Statistics:** runs, distance, best run, days in a row and what
+  ended each run.
+- **Chair decorations:** a bell (300 m), a pennant (700 m), a star on the wheel
+  (1200 m) and a scarf (2000 m).
+
+All of it stays in the browser.
 
 ## Language
 

@@ -169,3 +169,9 @@ turn them off.*
 - SEMTR-24 and SEMTR-35 are built (pause button, count of 3, 2, 1, touch fixes,
   controller support) and checked with emulated touch and a simulated pad. Both
   stay open until someone tries them on a real phone and a real controller.
+- SEMTR-29 to SEMTR-32 added the ghost, the statistics, the near-miss bonus and the
+  chair decorations. The ghost is one height every 12 px of street instead of
+  samples in time: both runs have the same speed at the same point, so it is always
+  level with the player. 10 px was chosen for the near miss by measuring: a 40 ms
+  window at any speed, 1 random hop in 10 at 1100. The server's limit grew by the
+  most the bonus can give (5 points every 0.85 s).
