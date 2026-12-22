@@ -3,12 +3,34 @@
 Every task carries an ID of the form `SEMTR-<n>`. IDs are assigned once, never
 reused, and never renumbered.
 
-**Next ID to assign: `SEMTR-17`**
+**Next ID to assign: `SEMTR-39`**
 
 ## Open
 
 | ID | Task | Status | Commit |
 | --- | --- | --- | --- |
+| SEMTR-17 | Promote the other games on the game-over screen | open | |
+| SEMTR-18 | Make the course come from a seed | open | |
+| SEMTR-19 | Daily course | open | |
+| SEMTR-20 | Seed in the URL | open | |
+| SEMTR-21 | Daily top 10 in the database | open | |
+| SEMTR-22 | Show the daily top 10 | open | |
+| SEMTR-23 | Share button | open | |
+| SEMTR-24 | Check the touch controls and the pause | open | |
+| SEMTR-25 | Assist mode: a slower game | open | |
+| SEMTR-26 | Reduced motion | open | |
+| SEMTR-27 | Screen reader and keyboard | open | |
+| SEMTR-28 | Jump input options | open | |
+| SEMTR-29 | Ghost of your best run | open | |
+| SEMTR-30 | Stats screen | open | |
+| SEMTR-31 | Near-miss bonus | open | |
+| SEMTR-32 | Chair skins | open | |
+| SEMTR-33 | Daily streak | open | |
+| SEMTR-34 | Visual cues for the sounds | open | |
+| SEMTR-35 | Gamepad support | open | |
+| SEMTR-36 | Weekly special course | open | |
+| SEMTR-37 | Seasonal theme system | open | |
+| SEMTR-38 | Christmas theme | open | |
 
 ## Done
 
