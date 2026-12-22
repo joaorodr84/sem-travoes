@@ -5,12 +5,10 @@ does now, not how it was built.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
 ### Added
 
-- The browser tab shows Deficientezinho's head as the game's icon.
-- The top 10 is shared by everybody who plays online. Offline, or when the
-  server can't be reached, the game keeps showing the table saved in the
-  browser.
 - The game has sound. The M key or the speaker in the top left corner of the screen mutes it, and the
   choice is remembered. There are sounds for:
   - the hop (including the automatic hop when the key is held down), the double
@@ -29,9 +27,21 @@ does now, not how it was built.
 
 ### Changed
 
-- Initials must be three letters or spaces, and offensive ones are refused.
 - Only the high pigeons fly faster than the street. The low and middle ones now
   move at street speed, like the other obstacles.
+
+## [1.1.0] - 2026-12-22
+
+### Added
+
+- The browser tab shows Deficientezinho's head as the game's icon.
+- The top 10 is shared by everybody who plays online. Offline, or when the
+  server can't be reached, the game keeps showing the table saved in the
+  browser.
+
+### Changed
+
+- Initials must be three letters or spaces, and offensive ones are refused.
 
 Open work is listed in [TODO.md](TODO.md).
 
