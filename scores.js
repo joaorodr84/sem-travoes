@@ -1,6 +1,7 @@
 'use strict';
 // The score API: GET /api/scores (all time) and /api/scores/<seed> (today's or this
-// week's course), POST /api/run, POST /api/scores. Nothing the
+// week's course), GET /api/courses (the keys that build them), POST /api/run,
+// POST /api/scores. Nothing the
 // browser sends can be trusted, because the game runs on the player's machine,
 // so a score is only accepted with a run token from the server and only if the
 // distance is physically possible in the time since that token was issued.
@@ -52,6 +53,14 @@ function courses(t) {
   return [`${p.year}-${p.month}-${p.day}`, `${year}-W${String(week).padStart(2, '0')}`];
 }
 
+// A day (2026-12-22) or week (2026-W52) that has begun. Names of one shape sort by
+// time, so a later one is in the future.
+function started(name, t) {
+  const [day, week] = courses(t);
+  if (/^\d{4}-\d\d-\d\d$/.test(name)) return name <= day;
+  return /^\d{4}-W\d\d$/.test(name) && name <= week;
+}
+
 const TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // longer than anyone plays one run
 
 // A floor, not a guarantee: the game checks these too, for instant feedback.
@@ -65,7 +74,7 @@ const goodInitials = (n) =>
 
 // Limits per client address, in memory. Behind Cloudflare the address is the
 // CF-Connecting-IP header, which Cloudflare overwrites on every request.
-const LIMITS = { read: [60, 60_000], run: [60, 600_000], post: [20, 600_000] };
+const LIMITS = { read: [60, 60_000], run: [60, 600_000], post: [20, 600_000], course: [60, 60_000] };
 
 function createApi({ db, secret, now = Date.now }) {
   const key = secret || crypto.randomBytes(32);
@@ -73,6 +82,11 @@ function createApi({ db, secret, now = Date.now }) {
   const hits = new Map(); // `${bucket}:${ip}` -> request times
 
   const sign = (text) => crypto.createHmac('sha256', key).update(text).digest('base64url');
+
+  // What builds a course's obstacles. Without the secret nobody can work it out from
+  // the name, so a course cannot be practised before it starts. It comes from the
+  // secret alone: the same after a restart, different if the secret changes.
+  const courseKey = (name) => sign(`course:${name}`).slice(0, 16);
 
   const limited = (bucket, ip) => {
     const [max, windowMs] = LIMITS[bucket];
@@ -139,8 +153,21 @@ function createApi({ db, secret, now = Date.now }) {
   return async function handle(req, res, path) {
     if (!path.startsWith('/api/')) return false;
     try {
-      if (!db) return send(res, 503, { error: 'no database' }), true;
       const ip = clientIp(req);
+
+      // Needs no database. Today's and this week's keys, and that of the course in
+      // a link if it has started.
+      const asked = /^\/api\/courses(?:\/([\w-]{1,32}))?$/.exec(path);
+      if (asked && req.method === 'GET') {
+        if (limited('course', ip)) return send(res, 429, { error: 'slow down' }), true;
+        const t = now();
+        const names = courses(t);
+        if (asked[1] && started(asked[1], t)) names.push(asked[1]);
+        const keys = Object.fromEntries(names.map((n) => [n, courseKey(n)]));
+        return send(res, 200, { now: t, keys }), true;
+      }
+
+      if (!db) return send(res, 503, { error: 'no database' }), true;
 
       const course = /^\/api\/scores(?:\/([\w-]{1,32}))?$/.exec(path);
       if (course && req.method === 'GET') {

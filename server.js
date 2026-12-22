@@ -72,5 +72,8 @@ if (require.main === module) {
   } else {
     console.warn('DATABASE_URL is not set: the score API answers 503 and the game keeps local scores.');
   }
+  if (!process.env.SCORES_SECRET) {
+    console.warn('SCORES_SECRET is not set: the daily and weekly courses change at every restart.');
+  }
   createServer({ db, secret: process.env.SCORES_SECRET }).listen(process.env.PORT || 3000);
 }

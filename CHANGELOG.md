@@ -5,6 +5,14 @@ does now, not how it was built.
 
 ## [Unreleased]
 
+### Changed
+
+- The daily and weekly courses can no longer be worked out in advance: the server
+  gives each one out only once it has started, and a link to a future date is
+  ignored. Today's and this week's courses are different from before.
+- Without a connection, or opened as a file, the daily and weekly courses are
+  replaced by a free run, and the game says so.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added

@@ -175,3 +175,7 @@ turn them off.*
   level with the player. 10 px was chosen for the near miss by measuring: a 40 ms
   window at any speed, 1 random hop in 10 at 1100. The server's limit grew by the
   most the bonus can give (5 points every 0.85 s).
+- SEMTR-41 closed the way to practise tomorrow's course by typing its date in the
+  link: the obstacles now come from a key the server makes with its secret, and the
+  date stays only as the course's name. A random id in the link was rejected,
+  because the browser needs whatever builds the course.

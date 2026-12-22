@@ -143,6 +143,7 @@ var snd={
    copy as well: it is what the table shows when the server cannot be reached,
    and the game never waits for the network. The paths are relative on purpose:
    the game is served under /sem-travoes/ and a leading slash would miss it. */
+var courseKeys={},tried={},asking=false,skew=0; // see "which course"
 var scores=[],letters=[0,0,0],cur=0,mine=null,warn=0,tableAt=0,token=null;
 var boardAll=null,boardSeed=null; // what the server last said: all time, and this run's course
 var local=[],view='all'; // this browser's scores on this run's course, and which table is on screen
@@ -261,15 +262,22 @@ function setOption(name,yes){
 
 /* ---- which course ----
    day: the same for everybody until midnight in Lisbon (SEMTR-19). week: the same for a week,
-   with a twist (SEMTR-36). free: a new one every time. link: the one in ?seed= (SEMTR-20). */
-var mode='day',link='',today='',week='';
+   with a twist (SEMTR-36). free: a new one every time. link: the one in ?seed= (SEMTR-20).
+   A day or week has a public name (2026-12-22, 2026-W52), used for tables, storage and links, and
+   a key that builds its obstacles. The server makes the key from its secret and only hands out
+   those of courses that have started, so tomorrow's cannot be practised (SEMTR-41). Without the
+   key (offline, or opened as a file) the run is a free one. `mode` is what was chosen, `play` is
+   what is being played, and `wanted` is the name that was asked for. */
+var mode='day',play='day',wanted='',link='',today='',week='';
 function pad2(n){return ('0'+n).slice(-2)}
 function dayNumber(d){return Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8))/864e5}
 function isoWeek(d){ // the Thursday of a week decides which year it belongs to
   var n=dayNumber(d),thu=n+3-(n+3)%7,y=new Date(thu*864e5).getUTCFullYear(); // day 0 was a Thursday
   return y+'-W'+pad2(Math.floor((thu-Date.UTC(y,0,1)/864e5)/7)+1);
 }
-function dates(){today=lisbonDate();week=isoWeek(today)}
+/* the server's clock, so a wrong one on the device changes nothing */
+function now(){return new Date(Date.now()+skew)}
+function dates(){today=lisbonDate(now());week=isoWeek(today)}
 /* The twist of the week, in a fixed order so that everybody gets the same one without asking the
    server. A twist picks other obstacles or the light, never the speed or the points: the server
    only knows those rules (scores.js). Every obstacle in a list is passable from 290 px/s on. */
@@ -280,17 +288,42 @@ function twistOf(s){
   var jan4=Date.UTC(+m[1],0,4)/864e5,thu=jan4+3-(jan4+3)%7+7*(m[2]-1); // 4 January is always in week 1
   return TWISTS[Math.floor(thu/7)%TWISTS.length];
 }
-function ranked(){return mode==='day'||mode==='week'}
+function ranked(){return play==='day'||play==='week'}
+function dated(s){return /^\d{4}-(\d\d-\d\d|W\d\d)$/.test(s)} // any other ?seed= is its own key
+function lack(){return play!==mode} // the chosen course has no key (yet)
 function course(){return mode==='day'?today:mode==='week'?week:mode==='link'?link:randomSeed()}
 dates();
-try{var sm=localStorage.getItem('wheelrun-mode');if(sm==='week'||sm==='free')mode=sm}catch(e){}
+function savedMode(){try{var m=localStorage.getItem('wheelrun-mode');if(m==='week'||m==='free')return m}catch(e){}return 'day'}
+mode=savedMode();
 link=(QUERY.seed||'').replace(/[^A-Za-z0-9-]/g,'').slice(0,32); // only ever hashed, never put in the page as HTML
-if(link)mode=link===today?'day':link===week?'week':'link';
-if(mode!=='link')link='';
+if(link)mode='link';
+/* Asks for the keys of today, this week and the link. A start waits for the first answer about a
+   course, 4 s at most; after that it is a free run, and the question is asked again in passing. */
+function askCourses(){
+  if(asking)return;asking=true;dates();
+  var names=[today,week,link],timer=setTimeout(end,4000);
+  function end(){ // again if the answer comes after the 4 s, so that the screen still follows it
+    clearTimeout(timer);asking=false;
+    names.forEach(function(n){tried[n]=true});
+    if(state==='ready'){reset();if(lack())say(L.offline)}
+    shown='';
+  }
+  api('api/courses'+(dated(link)?'/'+link:'')).then(function(j){
+    skew=j.now-Date.now();dates();
+    Object.keys(j.keys).forEach(function(n){courseKeys[n]=j.keys[n]});
+    /* a link to today's or this week's course is that course; one to a course that has not
+       started has no key and is dropped */
+    if(dated(link)){
+      var to=link===today?'day':link===week?'week':courseKeys[link]?'link':savedMode();
+      if(to!=='link'){if(mode==='link')mode=to;link=''}
+    }
+    end();
+  }).catch(end);
+}
 /* What is kept per course (best, table, ghost) would grow for ever: keep the last 7 courses.
    A free run is never played again, so it keeps nothing. */
 function remember(){
-  if(mode==='free')return;
+  if(play==='free')return;
   var list=read('wheelrun-seeds',[]).filter(function(s){return s!==seed});list.push(seed);
   while(list.length>7){var old=list.shift();['best','scores','ghost'].forEach(function(n){try{localStorage.removeItem('wheelrun-'+n+'-'+old)}catch(e){}})}
   write('wheelrun-seeds',list);
@@ -298,7 +331,7 @@ function remember(){
 /* days in a row with a finished daily run (SEMTR-33); the date is the course's, so Lisbon's */
 var streak=read('wheelrun-streak',{last:'',n:0,max:0});
 function countDay(){
-  if(mode!=='day'||streak.last===seed)return;
+  if(play!=='day'||streak.last===seed)return;
   streak.n=streak.last&&dayNumber(seed)-dayNumber(streak.last)===1?streak.n+1:1;
   streak.last=seed;streak.max=Math.max(streak.max,streak.n);write('wheelrun-streak',streak);
 }
@@ -313,10 +346,13 @@ function resize(){
   ICONS.forEach(function(i){var b=document.getElementById(i.id).style;b.left=i.x/W*100+'%';b.width=i.w/W*100+'%';b.height=i.h/H*100+'%'});
 }
 function reset(){
-  easy=opt.assist;dates();seed=course();rnd=generator(seed);twist=twistOf(seed);
-  local=mode==='free'?[]:read('wheelrun-scores-'+seed,[]);best=mode==='free'?+read('wheelrun-best',0)||0:+read('wheelrun-best-'+seed,0)||0;boardSeed=null;
+  easy=opt.assist;dates();wanted=seed=course();play=mode;
+  var key=mode==='free'||mode==='link'&&!dated(seed)?seed:courseKeys[seed];
+  if(!key){play='free';seed=key=randomSeed()}
+  rnd=generator(key);twist=twistOf(seed);
+  local=play==='free'?[]:read('wheelrun-scores-'+seed,[]);best=play==='free'?+read('wheelrun-best',0)||0:+read('wheelrun-best-'+seed,0)||0;boardSeed=null;
   y=0;vy=0;speed=290;dist=0;night=dark=twist&&twist.n==='night'?1:0;used=false;after=0;fanfare=false;obs=[];at=AHEAD+320;bonus=0;plus=-9;trail='';unlocked='';
-  ghost=mode==='free'||easy?null:read('wheelrun-ghost-'+seed,null);
+  ghost=play==='free'||easy?null:read('wheelrun-ghost-'+seed,null);
   specks=[];for(var i=0;i<40;i++)specks.push({x:Math.random()*800,y:GY+5+Math.random()*22,w:1+Math.random()*5});
   clouds=[{x:260,y:85},{x:620,y:115}];
 }
@@ -353,6 +389,7 @@ var TEXT={
     modes:{day:'Do dia',week:'Da semana',free:'Livre',link:'Desafio'},modesLabel:'Percurso',
     dayTable:'PERCURSO DO DIA',weekTable:'PERCURSO DA SEMANA',freeTitle:'PERCURSO LIVRE',linkTitle:'DESAFIO:',
     twists:{night:'noite toda',pigeons:'só pombos',works:'obras na rua',shopping:'dia de compras'},
+    loading:'A CARREGAR O PERCURSO…',offline:'SEM LIGAÇÃO: PERCURSO LIVRE',
     next:'novo percurso em',streak:'# dias seguidos',streakMax:'o teu máximo: # dias seguidos',
     toAll:'Tabela de sempre',toRun:{day:'Tabela do dia',week:'Tabela da semana'},
     share:'Partilhar',copied:'Copiado!',copyThis:'Copia este texto:',shareText:'Fiz # pontos em Sem Travões. Consegues bater-me?',
@@ -392,6 +429,7 @@ var TEXT={
     modes:{day:'Daily',week:'Weekly',free:'Free run',link:'Challenge'},modesLabel:'Course',
     dayTable:'DAILY COURSE',weekTable:'WEEKLY COURSE',freeTitle:'FREE RUN',linkTitle:'CHALLENGE:',
     twists:{night:'night all the way',pigeons:'only pigeons',works:'road works',shopping:'shopping day'},
+    loading:'LOADING THE COURSE…',offline:'OFFLINE: FREE RUN',
     next:'new course in',streak:'# days in a row',streakMax:'your longest: # days in a row',
     toAll:'All-time table',toRun:{day:'Daily table',week:'Weekly table'},
     share:'Share',copied:'Copied!',copyThis:'Copy this text:',shareText:'I scored # points in Sem Travões (No Brakes). Can you beat me?',
@@ -517,13 +555,20 @@ function drawLook(){ // on the hero, whose wheel is at (-6,-17); y grows downwar
 function press(){
   audio();
   if(state==='over'||state==='enter')return;
-  if(state==='table'){if(clock-tableAt<0.6)return;reset();state='run';newRun();return}
+  if(state==='table'){if(clock-tableAt<0.6)return;reset();if(!start())state='ready';return}
   if(state==='paused')return resume();
   if(state==='count')return;
-  if(state==='ready'){dates();if(mode!=='free'&&seed!==course())reset();state='run';newRun()} // the day may have changed since the page was opened
+  if(state==='ready'&&!start())return;
   held=true;
   if(y===0){vy=V0;used=false;snd.hop()}
   else if(!used&&score()>=1000){vy=V0;used=true;snd.hop2()}
+}
+/* false while the key of the course is still on its way */
+function start(){
+  dates(); // the day may have changed since the page was opened
+  if(mode!=='free'&&(wanted!==course()||lack()&&courseKeys[wanted]))reset();
+  if(lack()){askCourses();if(!tried[wanted]){state='ready';return false}}
+  state='run';newRun();return true;
 }
 function release(){held=false}
 /* A pause ends with a count of 3, 2, 1 over 1.5 s, so the tap that resumes is not a hop into an
@@ -575,7 +620,7 @@ function update(dt){
   if(!wall)obs.forEach(clearance);
   else{
     state='over';overAt=clock;held=false;snd.crash();said=(said+1)%L.phrases.length;
-    if(!easy&&total()>best){best=total();write(mode==='free'?'wheelrun-best':'wheelrun-best-'+seed,best);if(mode!=='free')write('wheelrun-ghost-'+seed,{y:trail,end:Math.floor(dist)})}
+    if(!easy&&total()>best){best=total();write(play==='free'?'wheelrun-best':'wheelrun-best-'+seed,best);if(play!=='free')write('wheelrun-ghost-'+seed,{y:trail,end:Math.floor(dist)})}
     remember();countDay();countRun(wall);unlock();
   }
 }
@@ -765,14 +810,14 @@ var untilAt=-1,untilText='';
 function untilNext(){ // until midnight in Lisbon, or the end of Sunday; worked out once a second
   if(untilAt!==Math.floor(clock)){
     untilAt=Math.floor(clock);var hm=[0,0];
-    try{hm=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).split(':')}catch(e){}
-    var min=1440-hm[0]*60-hm[1],d=mode==='week'?6-(dayNumber(today)+3)%7:0;
+    try{hm=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now()).split(':')}catch(e){}
+    var min=1440-hm[0]*60-hm[1],d=play==='week'?6-(dayNumber(today)+3)%7:0;
     untilText=(d?d+' d ':'')+Math.floor(min/60)+' h '+pad2(min%60)+' min';
   }
   return untilText;
 }
 function drawTable(){
-  label(view==='easy'?L.easyTable:view==='run'?L[mode+'Table']:L.table,W/2,view==='all'?36:28,22);
+  label(view==='easy'?L.easyTable:view==='run'?L[play+'Table']:L.table,W/2,view==='all'?36:28,22);
   if(view==='easy')label(L.easyNote,W/2,48,11);
   if(view==='run')label((twist?L.twists[twist.n]:longDate(seed))+' · '+L.next+' '+untilNext(),W/2,48,11);
   for(var i=0;i<10;i++){
@@ -857,7 +902,7 @@ function draw(){
   obs.forEach(obstacle);
   hero();
   if(clock-plus<0.8)label('+'+BONUS,PX+44,GY-Math.min(y,150)-84,16); // still, so it needs no motion
-  var tops=easy?[easyScores,[]]:[ranked()?local:mode==='free'?scores:[],(ranked()?boardSeed:mode==='free'?boardAll:null)||[]];
+  var tops=easy?[easyScores,[]]:[ranked()?local:play==='free'?scores:[],(ranked()?boardSeed:play==='free'?boardAll:null)||[]];
   var hi=Math.max(easy?0:best,tops[0].length?tops[0][0].s:0,tops[1].length?tops[1][0].s:0);
   label((hi?'HI '+pad(hi)+' m   ':'')+pad(total())+' m',W-14,24,15,'right');
   // part of the top bar, on its own row so it never meets the score on a narrow screen; 100 m is about 4 s
@@ -865,9 +910,9 @@ function draw(){
     g.fillStyle=bg;g.strokeStyle=ink;g.lineWidth=(2)*bold;g.beginPath();g.rect(W/2-112,36,224,40);g.fill();g.stroke();
     label(L.double,W/2,54,14);label(L.doubleHow,W/2,69,11);
   }
-  if(state==='ready'){label(L.title,W/2,128,30);label(L.start,W/2,166,12);
-    label(mode==='day'?L.dayTable+' · '+longDate(seed):mode==='week'?L.weekTable+' · '+L.twists[twist.n]:mode==='link'?L.linkTitle+' '+seed:L.freeTitle,W/2,190,12);
-    var n=streakNow();if(mode==='day'&&streak.max>1)label((n>1?L.streak.replace('#',n)+' · ':'')+L.streakMax.replace('#',streak.max),W/2,210,11);
+  if(state==='ready'){var wait=lack()&&!tried[wanted];label(L.title,W/2,128,30);label(wait?L.loading:L.start,W/2,166,12);
+    if(!wait)label(lack()?L.offline:play==='day'?L.dayTable+' · '+longDate(seed):play==='week'?L.weekTable+' · '+L.twists[twist.n]:play==='link'?L.linkTitle+' '+seed:L.freeTitle,W/2,190,12);
+    var n=streakNow();if(play==='day'&&streak.max>1)label((n>1?L.streak.replace('#',n)+' · ':'')+L.streakMax.replace('#',streak.max),W/2,210,11);
     if(theme===THEMES.natal)label(L.natal,W/2,88,13)}
   if(state==='paused'){label(L.paused,W/2,140,18);label(L.resumeHow,W/2,164,12)}
   if(state==='count')label(String(Math.ceil((countEnd-clock)*2)),W/2,150,34);
@@ -919,7 +964,7 @@ var ui=document.getElementById('ui'),modesEl=document.getElementById('modes'),bb
 function on(el,yes){if(el.hidden===yes)el.hidden=!yes}
 var shown='';
 function syncUI(){ // called on every frame, does something only when a screen changes
-  var key=[state,mode,view,lang].join();if(key===shown)return;shown=key;
+  var key=[state,mode,play,view,lang].join();if(key===shown)return;shown=key;
   var still=state==='ready'||state==='table';
   modesEl.setAttribute('aria-label',L.modesLabel);
   modesEl.textContent='';
@@ -927,7 +972,7 @@ function syncUI(){ // called on every frame, does something only when a screen c
     var b=document.createElement('button');b.type='button';b.textContent=L.modes[m];b.setAttribute('aria-pressed',m===mode);
     b.addEventListener('click',function(){setMode(m)});modesEl.appendChild(b);
   });
-  on(bb,state==='table'&&ranked()&&view!=='easy');bb.textContent=view==='run'?L.toAll:L.toRun[mode]||'';
+  on(bb,state==='table'&&ranked()&&view!=='easy');bb.textContent=view==='run'?L.toAll:L.toRun[play]||'';
   on(sb,state==='table');sb.textContent=L.share;ob.textContent=L.options;tb.textContent=L.stats;on(tb,still);
   help.textContent=state==='enter'&&!easy?L.privacy:wants('(pointer:coarse)')?L.helpTouch:L.help;
   names();on(pb,playing());pb.setAttribute('aria-label',state==='paused'?L.resume:L.pause);
@@ -935,7 +980,7 @@ function syncUI(){ // called on every frame, does something only when a screen c
 }
 function setMode(m){
   mode=m;if(m!=='link')try{localStorage.setItem('wheelrun-mode',m)}catch(e){}
-  state='ready';view='all';reset();loadBoard();
+  state='ready';view='all';reset();loadBoard();if(lack())askCourses();
 }
 /* What a screen reader hears: each screen as it comes, not every point */
 var told='';
@@ -1105,7 +1150,7 @@ function loop(t){
   for(var n=Math.ceil(dt/0.008),i=0;i<n;i++)update(dt/n);
   gamepad();draw();syncUI();requestAnimationFrame(loop);
 }
-pickTheme();reset();resize();loadBoard();requestAnimationFrame(loop);
+pickTheme();reset();resize();loadBoard();askCourses();requestAnimationFrame(loop);
 })();
 </script>
 </body>

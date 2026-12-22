@@ -35,7 +35,8 @@ On the initials screen: type, or use the arrows (or tap the triangles), then
 `Enter` or **OK**.
 
 Online, the top 10 is shared by everyone. Offline, or opened as a file, the game
-keeps a top 10 in the browser instead.
+keeps a top 10 in the browser instead, and the daily and weekly courses are
+replaced by free runs.
 
 ## High contrast
 
@@ -100,9 +101,13 @@ game and remembered in the browser.
 | Da semana / Weekly | The same for a week, with a twist | Top 10 of the week |
 | Livre / Free run | A new one every time | All time |
 
+The daily and weekly courses come from the server, which gives them out only once
+they have started, so tomorrow's cannot be practised. Without a connection the
+game starts a free run and says so.
+
 `?seed=<text>` at the end of the address (up to 32 letters, digits and `-`) starts
 that course; the share button makes such a link. It counts for the all-time table,
-unless it is today's or this week's course.
+unless it is today's or this week's course. A link to a future date is ignored.
 
 ## Themes
 

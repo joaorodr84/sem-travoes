@@ -92,9 +92,9 @@ git:
 
 - `DATABASE_URL`: a reference to the `DATABASE_URL` of `games-db`, so it follows
   the password. Without it the API answers 503 and the game keeps its local table.
-- `SCORES_SECRET`: any long random string, signs the run tokens. Without it
-  tokens die whenever the service restarts, which only costs the score of a run
-  in progress.
+- `SCORES_SECRET`: any long random string, signs the run tokens and makes the
+  daily and weekly course keys. Without it, or if it changes, tokens die and the
+  day's and week's courses change (without it, at every restart).
 
 `db.js` creates the schema and table on start (`IF NOT EXISTS`), so there is
 nothing to run by hand. `seed` is empty for the all-time table and holds the
@@ -119,7 +119,9 @@ compared is `total()`.
 ## Tests
 
 No automated suite. Open `index.html` and play the change: start, hop, crash,
-enter initials. A change to the score API needs a database: `pg-mem` (an in-memory
+enter initials. The daily and
+weekly courses need `node server.js`; from the file they are free runs. A change
+to the score API needs a database: `pg-mem` (an in-memory
 Postgres, install it outside this repo) was how SEMTR-4 was checked, and its
 strict mode has to be off for the `CHECK` constraint. There is no test level (SEMTR-2 removed it, so players cannot fake
 a score): to reach a late stage, temporarily raise the starting `dist` and `speed`
@@ -130,7 +132,10 @@ speed (1100) and at the speed where it first appears.
 ## The course
 
 The seed alone decides the obstacles: same seed, same course, on any machine,
-frame rate or screen width. In `spawn()` use only `rnd()` and values worked out
+frame rate or screen width. For a day or week the generator is fed a key, not the
+name: the server makes it with `SCORES_SECRET` and only gives out keys of courses
+that have started (`GET api/courses`). Names (`2026-12-22`) stay the handle for
+tables, storage and links. Never derive a course from its name in the page. In `spawn()` use only `rnd()` and values worked out
 from `at` (never `dist`, `speed`, `score()` or `W`), and take the same number of
 values from `rnd()` for every obstacle. Anything cosmetic uses `Math.random()`.
 A change to `KINDS`, `spawn()` or `pigeon()` changes every course, today's
