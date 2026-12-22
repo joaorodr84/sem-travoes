@@ -7,6 +7,7 @@ does now, not how it was built.
 
 ### Added
 
+- The version number, at the bottom of the options panel.
 - From 1 December to 6 January the game dresses for Christmas: a Santa hat,
   snow, presents instead of curbs and bins, hats on the pigeons and a small bell
   on each hop. The obstacles keep their size, and `?theme=none` at the end of the

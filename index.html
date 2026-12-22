@@ -76,6 +76,8 @@ p{margin:16px;text-align:center;opacity:.6}
 var cv=document.getElementById('c'),g=cv.getContext('2d');
 var H=340,W=800,GY=295,PX=70,TAU=Math.PI*2;
 var V0=680,GRAV=2300,k=1;
+// shown in the options; a release sets it to its own number, the same as the changelog and the tag
+var VERSION='1.3.0';
 var state='ready',y,vy,held=false,speed,dist,obs,at,clock=0,rot=0,overAt=0,best=0,specks=[],clouds=[],night=0,dark=0,used=false,after=0,fanfare=false;
 
 // ?seed= and ?theme=
@@ -324,6 +326,7 @@ function reset(){
 var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
     help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som · C para alto contraste',
+    version:'Versão',
     privacy:'Ao guardar um recorde online, ficam no servidor as iniciais, os pontos, a data, o país, a duração e, durante 30 dias, o endereço IP (para detetar batota).',
     helpTouch:'Toca para saltar · mantém para saltar mais alto · toca nos ícones para o som, o contraste e a pausa',
     soundOff:'Desligar o som',soundOn:'Ligar o som',contrastName:'Alto contraste',pause:'Pausa',resume:'Continuar',
@@ -362,6 +365,7 @@ var TEXT={
     phrases:['COITADINHO!','ÉS UM EXEMPLO!','PRECISAS DE AJUDA?','QUE GUERREIRO!','FOI ACIDENTE?','MAL EMPREGADO, É TÃO LINDO!']},
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
     help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound · C for high contrast',
+    version:'Version',
     privacy:'Saving a high score online stores the initials, score, date, country, run time and, for 30 days, the IP address (to spot cheating).',
     helpTouch:'Tap to hop · hold for a higher hop · tap the icons for sound, contrast and pause',
     soundOff:'Turn the sound off',soundOn:'Turn the sound on',contrastName:'High contrast',pause:'Pause',resume:'Resume',
@@ -998,7 +1002,7 @@ function fillOptions(){
   choice(L.cues,['auto','on','off'].map(function(m){return [m,L.cueModes[m]]}),cueMode,function(v){cueMode=v;try{localStorage.setItem('wheelrun-cues',v)}catch(e){}});
   choice([L.lookName,L.lookHow],LOOKS.map(function(l){return [l.n,L.looks[l.n]+(isOpen(l)?'':' ('+l.at+' m)'),!isOpen(l)]}),look,function(v){look=v;try{localStorage.setItem('wheelrun-skin',v)}catch(e){}});
   keyRow('hop',L.keyHop);keyRow('pause',L.keyPause);
-  el('p',L.keysNote,panel);el('p',L.honest,panel);el('p',L.privacy,panel);closeButton();
+  el('p',L.keysNote,panel);el('p',L.honest,panel);el('p',L.privacy,panel);el('small',L.version+' '+VERSION,panel);closeButton();
 }
 ob.addEventListener('click',function(){open(fillOptions)});
 function fillStats(){

@@ -32,6 +32,9 @@ asks for it ("release", "ship", "publish"). If `main` can't fast-forward, stop
 and ask. The game is hosted on Railway (see "Hosting" below); a release is also what
 deploys it.
 
+The version number is `VERSION` in `index.html`, shown at the bottom of the options
+panel. Set it in the commit that dates the changelog, so it matches the tag.
+
 ## Hotfixes
 
 An urgent fix to something already published: branch `hotfix-<name>` off `main`
