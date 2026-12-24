@@ -3,7 +3,7 @@
 Every task carries an ID of the form `SEMTR-<n>`. IDs are assigned once, never
 reused, and never renumbered.
 
-**Next ID to assign: `SEMTR-43`**
+**Next ID to assign: `SEMTR-44`**
 
 ## Open
 
@@ -17,6 +17,7 @@ reused, and never renumbered.
 
 | ID | Task | Status | Date |
 | --- | --- | --- | --- |
+| SEMTR-43 | Play sideways on every phone and tablet | done | 2026-12-24 |
 | SEMTR-42 | Accept score API requests only from the Worker | done | 2026-12-22 |
 | SEMTR-41 | Stop future courses being practised | done | 2026-12-22 |
 | SEMTR-40 | Show the version number in the game | done | 2026-12-22 |

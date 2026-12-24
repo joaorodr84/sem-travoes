@@ -5,6 +5,22 @@ does now, not how it was built.
 
 ## [Unreleased]
 
+### Added
+
+- A "Na horizontal" button on phones and tablets held upright. It turns the game on
+  its side even when the device's rotation is locked or an app's own browser
+  never rotates, and the choice is remembered. On Android the game can also turn
+  by itself when the phone does.
+
+### Changed
+
+- The game is larger on a phone held sideways and on tablets.
+- Turning the device in the middle of a run pauses it.
+
+### Fixed
+
+- On small phones held sideways the buttons under the game were cut off.
+
 ## [1.4.0] - 2026-12-22
 
 ### Changed

@@ -21,13 +21,22 @@
 html,body{overscroll-behavior:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,Consolas,monospace}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
-#stage{position:relative;width:min(100%,900px,calc((100vh - 110px)*2.35))}
+/* layout() sets --vw and --vh, the size of the page as the player sees it, and the classes narrow, tiny
+   and short. Not vw, vh and media queries: they know nothing of a page that is turned (SEMTR-43). */
+#stage{position:relative;flex:none;width:min(100%,var(--max,900px),calc((var(--vh,100vh) - var(--row,110px))*2.35))}
+:root.touch{--max:1400px}
+:root.short{--row:50px}
+/* the page on its side inside a browser that stays upright: 1 is a quarter turn clockwise */
+:root[data-turn]{overflow:hidden;--deg:90deg}
+:root[data-turn="-1"]{--deg:-90deg}
+:root[data-turn] body{position:fixed;left:50%;top:50%;width:var(--vw);height:var(--vh);transform:translate(-50%,-50%) rotate(var(--deg))}
+:root[data-turn] dialog{position:fixed;inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(var(--deg));touch-action:pan-x pan-y}
 canvas{width:100%;aspect-ratio:var(--ar,800/340);display:block}
 /* the icons are drawn on the canvas; these are what a thumb, Tab and a screen reader find there */
 #stage button{position:absolute;top:0;margin:0;padding:0;border:0;min-width:44px;min-height:44px}
 #stage button:focus-visible{outline-offset:-5px}
 .quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-dialog{background:var(--bk,var(--bg));color:var(--fg,var(--ink));border:2px solid;border-radius:12px;padding:18px 20px;width:min(560px,calc(100vw - 72px));max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;cursor:auto;line-height:1.45}
+dialog{background:var(--bk,var(--bg));color:var(--fg,var(--ink));border:2px solid;border-radius:12px;padding:18px 20px;width:min(560px,calc(var(--vw,100vw) - 72px));max-height:calc(var(--vh,100vh) - 80px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;cursor:auto;line-height:1.45}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h2{margin:0 0 12px;font-size:18px}
 dialog p{margin:12px 0;text-align:left;opacity:1}
@@ -48,10 +57,11 @@ div{text-align:center}
 #ui button[aria-pressed="true"]{background:var(--fg,var(--ink));color:var(--bk,var(--bg));border-color:var(--fg,var(--ink))}
 button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 /* the row wraps here, so keep the room for it: the game must not jump when a button appears */
-@media (max-width:920px){#ui{min-height:84px}}
-@media (max-width:480px){#ui{min-height:128px}}
+:root.narrow #ui{min-height:84px}
+:root.tiny #ui{min-height:128px}
 /* a phone on its side has room for one row only: it scrolls sideways instead of wrapping */
-@media (max-height:480px){#ui{min-height:0;box-sizing:border-box;max-width:100%;padding:4px 6px;margin-top:4px;flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;touch-action:pan-x}#ui button{padding:5px 9px;font-size:12px;flex:none}#help{display:none}}
+:root.short #ui{min-height:0;flex:none;box-sizing:border-box;max-width:100%;padding:4px 6px;margin-top:4px;flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;touch-action:pan-x}:root.short #ui button{padding:5px 9px;font-size:12px;flex:none}:root.short #help{display:none}
+:root[data-turn] #ui{touch-action:pan-x pan-y}
 p{margin:16px;text-align:center;opacity:.6}
 :root[data-contrast] p{opacity:1}
 </style>
@@ -61,6 +71,7 @@ p{margin:16px;text-align:center;opacity:.6}
 <button id="spk" type="button"></button><button id="con" type="button"></button><button id="pau" type="button" hidden></button></div>
 <div id="live" class="quiet" aria-live="polite"></div>
 <div id="ui">
+<button id="turn" type="button" hidden></button>
 <div id="modes" role="group"></div>
 <button id="board" type="button" hidden></button>
 <button id="share" type="button" hidden></button>
@@ -337,9 +348,49 @@ function countDay(){
 }
 function streakNow(){return streak.last&&dayNumber(today)-dayNumber(streak.last)<2?streak.n:0}
 
+/* ---- on its side ----
+   When the browser rotates, the page only has to fit. But it does not rotate when the phone's rotation
+   is locked, or inside the browser of an app that is always upright, and a page cannot make it:
+   screen.orientation.lock() needs full screen and iPhones do not have it. So there the page turns
+   itself, with a CSS rotation, which works everywhere (SEMTR-43). `turn` is 0, 1 (clockwise, for a
+   phone turned anticlockwise) or -1, and only counts while the browser is upright. */
+var turn_=0,auto=false,wide=null;
+try{turn_=+localStorage.getItem('wheelrun-turn')||0}catch(e){}
+function upright(){return innerHeight>innerWidth}
+function turned(){return upright()&&wants('(pointer:coarse)')?turn_:0}
+function layout(){
+  var t=turned(),w=t?innerHeight:innerWidth,h=t?innerWidth:innerHeight,r=document.documentElement;
+  if(t)r.setAttribute('data-turn',t);else r.removeAttribute('data-turn');
+  r.style.setProperty('--vw',w+'px');r.style.setProperty('--vh',h+'px');
+  r.classList.toggle('narrow',w<=920);r.classList.toggle('tiny',w<=480);r.classList.toggle('short',h<=480);
+  r.classList.toggle('touch',wants('(pointer:coarse)'));
+  if(wide!==null&&wide!==w>h)pause(); // nobody hops while turning the phone
+  wide=w>h;shown='';
+  resize();
+}
+// where a finger is inside the box r of an element, from 0 to 1 each way, as the player sees it
+function within(e,r){
+  var x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,t=turned();
+  return t>0?[y,1-x]:t<0?[1-y,x]:[x,y];
+}
+/* Where the browser lets a page feel gravity without asking (Android), the page turns with the phone.
+   It waits 0.9 s, so a browser that can rotate does it first. Only a turn made here is undone by
+   holding the phone upright; one made with the button stays until the button is pressed again. */
+var leanAt=0,lean=0,ignore=false;
+function motion(e){
+  var a=e.accelerationIncludingGravity;if(!a||a.x===null||!upright())return;
+  var o=screen.orientation?screen.orientation.angle:0;
+  var side=o===90?-a.y:o===270?a.y:o===180?-a.x:a.x,up=o===90?a.x:o===270?-a.x:o===180?-a.y:a.y;
+  var now=Math.abs(side)>7&&Math.abs(up)<4?(side>0?1:-1):up>7?2:0;
+  if(now!==lean){lean=now;leanAt=e.timeStamp;return}
+  if(!now||e.timeStamp-leanAt<900)return;
+  if(now===2){ignore=false;if(auto){auto=false;turn_=0;layout()}}
+  else if(!ignore&&turn_!==now){if(!turn_)auto=true;turn_=now;layout()}
+}
 function resize(){
   var cw=cv.clientWidth||800,d=window.devicePixelRatio||1;
-  W=Math.max(480,Math.min(800,cw*1.25));
+  // fewer units on a narrow screen make everything bigger, but on its side a phone has no height for it
+  W=document.documentElement.classList.contains('short')?800:Math.max(480,Math.min(800,cw*1.25));
   cv.style.setProperty('--ar',W+'/'+H);
   cv.width=Math.round(cw*d);cv.height=Math.round(cw*d*H/W);
   k=cv.width/W;
@@ -368,7 +419,7 @@ var TEXT={
     soundOff:'Desligar o som',soundOn:'Ligar o som',contrastName:'Alto contraste',pause:'Pausa',resume:'Continuar',
     resumeHow:'ESPAÇO OU TOQUE PARA CONTINUAR',
     easyTable:'MODO ASSISTIDO',easyNote:'estes recordes ficam só neste aparelho',
-    options:'Opções',close:'Fechar',letter:'Letra',space:'espaço',points:'pontos',
+    sideways:'Na horizontal',upright:'Na vertical',options:'Opções',close:'Fechar',letter:'Letra',space:'espaço',points:'pontos',
     o:{sound:['Som',''],contrast:['Alto contraste','Preto no branco e linhas mais grossas.'],
       assist:['Modo assistido','Metade da velocidade máxima. Os recordes ficam só neste aparelho.'],
       fixed:['Salto sempre alto','Um toque basta, sem manter a tecla ou o dedo.'],
@@ -408,7 +459,7 @@ var TEXT={
     soundOff:'Turn the sound off',soundOn:'Turn the sound on',contrastName:'High contrast',pause:'Pause',resume:'Resume',
     resumeHow:'SPACE OR TAP TO RESUME',
     easyTable:'ASSIST MODE',easyNote:'these scores stay on this device',
-    options:'Options',close:'Close',letter:'Letter',space:'space',points:'points',
+    sideways:'Sideways',upright:'Upright',options:'Options',close:'Close',letter:'Letter',space:'space',points:'points',
     o:{sound:['Sound',''],contrast:['High contrast','Black on white and thicker lines.'],
       assist:['Assist mode','Half the top speed. The scores stay on this device.'],
       fixed:['Always hop high','A tap is enough, without holding the key or the finger.'],
@@ -960,7 +1011,7 @@ function setMuted(m){
 }
 /* ---- the buttons under the game ----
    Real buttons and not canvas drawings, so the keyboard and screen readers get them for free. */
-var ui=document.getElementById('ui'),modesEl=document.getElementById('modes'),bb=document.getElementById('board'),sb=document.getElementById('share'),help=document.getElementById('help');
+var ui=document.getElementById('ui'),modesEl=document.getElementById('modes'),bb=document.getElementById('board'),sb=document.getElementById('share'),vb=document.getElementById('turn'),help=document.getElementById('help');
 function on(el,yes){if(el.hidden===yes)el.hidden=!yes}
 var shown='';
 function syncUI(){ // called on every frame, does something only when a screen changes
@@ -975,6 +1026,7 @@ function syncUI(){ // called on every frame, does something only when a screen c
   on(bb,state==='table'&&ranked()&&view!=='easy');bb.textContent=view==='run'?L.toAll:L.toRun[play]||'';
   on(sb,state==='table');sb.textContent=L.share;ob.textContent=L.options;tb.textContent=L.stats;on(tb,still);
   help.textContent=state==='enter'&&!easy?L.privacy:wants('(pointer:coarse)')?L.helpTouch:L.help;
+  on(vb,upright()&&wants('(pointer:coarse)')&&(still||state==='paused'));vb.textContent=turned()?L.upright:L.sideways;
   names();on(pb,playing());pb.setAttribute('aria-label',state==='paused'?L.resume:L.pause);
   if(state!==told){told=state;announce()}
 }
@@ -1073,7 +1125,7 @@ panel.addEventListener('keydown',function(e){
   e.preventDefault();e.stopPropagation();waiting(e.key==='Escape'?null:e);
 });
 panel.addEventListener('cancel',function(e){if(waiting)e.preventDefault()});
-panel.addEventListener('pointerdown',function(e){e.stopPropagation();if(e.target===panel&&e.clientY<panel.getBoundingClientRect().top)panel.close()});
+panel.addEventListener('pointerdown',function(e){e.stopPropagation();if(e.target===panel&&within(e,panel.getBoundingClientRect())[1]<0)panel.close()});
 
 /* ---- gamepad ---- it goes through press() and release(), like the keyboard. Standard mapping:
    0-3 the face buttons (hop), 8 and 9 the middle ones (pause), 12-15 the d-pad. */
@@ -1109,6 +1161,11 @@ function gamepad(){
 addEventListener('gamepadconnected',function(){note(L.padOn)});
 addEventListener('gamepaddisconnected',function(){pause();note(L.padOff)});
 
+vb.addEventListener('click',function(){
+  turn_=turned()?0:1;auto=false;ignore=!turn_; // ignore: someone lying down may want it upright anyway
+  try{localStorage.setItem('wheelrun-turn',turn_)}catch(e){}
+  layout();
+});
 bb.addEventListener('click',function(){view=view==='run'?'all':'run'});
 /* The browser's own share sheet where there is one (phones), else the clipboard. The link has the
    final slash because the Worker drops the query string when it redirects to add it. */
@@ -1135,14 +1192,16 @@ addEventListener('contextmenu',function(e){if(!panel.open)e.preventDefault()}); 
 addEventListener('pointerdown',function(e){
   if(e.button>0)return;
   e.preventDefault();
-  var r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,py=(e.clientY-r.top)/r.height*H;
-  if(state==='enter'){tapEntry(px,py-25);return}
+  if(state==='enter'){var q=within(e,cv.getBoundingClientRect());tapEntry(q[0]*W,q[1]*H-25);return}
   finger=e.pointerId;press();
 });
 ['pointerup','pointercancel'].forEach(function(n){addEventListener(n,function(e){if(e.pointerId===finger)release()})});
 addEventListener('blur',function(){release();pause()});
 document.addEventListener('visibilitychange',function(){if(document.hidden)pause()});
-addEventListener('resize',resize);
+addEventListener('resize',layout);
+// iPhones may still give the old size when they announce the rotation
+addEventListener('orientationchange',function(){setTimeout(layout,100);setTimeout(layout,500)});
+if(wants('(pointer:coarse)'))addEventListener('devicemotion',motion);
 
 var last=0;
 function loop(t){
@@ -1150,7 +1209,7 @@ function loop(t){
   for(var n=Math.ceil(dt/0.008),i=0;i<n;i++)update(dt/n);
   gamepad();draw();syncUI();requestAnimationFrame(loop);
 }
-pickTheme();reset();resize();loadBoard();askCourses();requestAnimationFrame(loop);
+pickTheme();reset();layout();loadBoard();askCourses();requestAnimationFrame(loop);
 })();
 </script>
 </body>

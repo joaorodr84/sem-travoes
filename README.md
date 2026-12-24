@@ -31,6 +31,10 @@ d-pad picks the initials.
 on the device), a hop that is always high, less motion, captions for the sounds,
 your own keys and the seasonal theme.
 
+On a phone or tablet the game turns with the screen. If the screen does not rotate
+(rotation lock, or a link opened inside another app), **Na horizontal / Sideways**
+under the game turns it.
+
 On the initials screen: type, or use the arrows (or tap the triangles), then
 `Enter` or **OK**.
 

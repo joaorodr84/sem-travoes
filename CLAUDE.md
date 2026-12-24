@@ -174,6 +174,12 @@ moves must stand still when `opt.calm` is on.
 Two copies of the rules exist on purpose: an assisted run (`easy`) never talks to
 the server, because `scores.js` assumes the normal speeds.
 
+## Sideways
+
+`layout()` turns the page with a CSS rotation when the browser stays upright. So size
+things with `--vw`, `--vh` and the classes `narrow`, `tiny` and `short`, never `vw`,
+`vh` or width and height media queries, and read a finger's place through `within()`.
+
 ## Comments
 
 Comments record *why* and the numbers behind a decision, not a restatement of
