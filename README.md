@@ -36,7 +36,8 @@ On a phone or tablet the game turns with the screen. If the screen does not rota
 under the game turns it.
 
 On the initials screen: type, or use the arrows (or tap the triangles), then
-`Enter` or **OK**.
+`Enter` or **OK**. Saving is optional: **Não guardar / Don't save** under the game,
+`Esc` or a controller's middle button leaves the score out of every table and sends nothing.
 
 Online, the top 10 is shared by everyone. Offline, or opened as a file, the game
 keeps a top 10 in the browser instead, and the daily and weekly courses are

@@ -73,6 +73,7 @@ p{margin:16px;text-align:center;opacity:.6}
 <div id="ui">
 <button id="turn" type="button" hidden></button>
 <div id="modes" role="group"></div>
+<button id="skip" type="button" hidden></button>
 <button id="board" type="button" hidden></button>
 <button id="share" type="button" hidden></button>
 <button id="stats" type="button"></button>
@@ -206,6 +207,12 @@ function save(){
   function show(b){if(which==='run'){if(mark===runs)boardSeed=b}else boardAll=b}
   if(t)api('api/scores',{token:t,n:mine.n,s:mine.s}).then(function(j){show(j.board);if(mark===runs)mine=j.rank?j.board[j.rank-1]:null})
     .catch(function(){show(null)}); // refused or unreachable: show the local table, which holds this score
+}
+/* Saving is a choice (SEMTR-44): a score the player would rather not show goes into no table, not
+   even this browser's, and is never sent. The best run and the ghost were already kept at the crash. */
+function skip(){
+  if(state!=='enter'||clock-tableAt<0.4)return; // the same wait as OK, so a last hop does not throw the score away
+  token=null;state='table';tableAt=clock;snd.step();
 }
 function turn(i,d){cur=i;letters[i]=(letters[i]+d+27)%27;snd.tick();sayLetter()}
 /* taps on the initials screen */
@@ -413,7 +420,7 @@ function reset(){
 var TEXT={
   pt:{html:'pt-PT',other:'English',canvas:'Jogo de corrida em cadeira de rodas',
     help:'Espaço, ↑, Enter ou toque para saltar · mantém para saltar mais alto · P para pausa · M para o som · C para alto contraste',
-    version:'Versão',
+    version:'Versão',skip:'Não guardar',
     privacy:'Ao guardar um recorde online, ficam no servidor as iniciais, os pontos, a data, o país, a duração e, durante 30 dias, o endereço IP (para detetar batota).',
     helpTouch:'Toca para saltar · mantém para saltar mais alto · toca nos ícones para o som, o contraste e a pausa',
     soundOff:'Desligar o som',soundOn:'Ligar o som',contrastName:'Alto contraste',pause:'Pausa',resume:'Continuar',
@@ -453,7 +460,7 @@ var TEXT={
     phrases:['COITADINHO!','ÉS UM EXEMPLO!','PRECISAS DE AJUDA?','QUE GUERREIRO!','FOI ACIDENTE?','MAL EMPREGADO, É TÃO LINDO!']},
   en:{html:'en',other:'Português',canvas:'Wheelchair runner game',
     help:'Space, ↑, Enter or tap to hop · hold for a higher hop · P to pause · M for sound · C for high contrast',
-    version:'Version',
+    version:'Version',skip:'Don\'t save',
     privacy:'Saving a high score online stores the initials, score, date, country, run time and, for 30 days, the IP address (to spot cheating).',
     helpTouch:'Tap to hop · hold for a higher hop · tap the icons for sound, contrast and pause',
     soundOff:'Turn the sound off',soundOn:'Turn the sound on',contrastName:'High contrast',pause:'Pause',resume:'Resume',
@@ -983,6 +990,7 @@ addEventListener('keydown',function(e){
     else if(e.key==='ArrowLeft'||e.key==='Backspace'){cur=Math.max(0,cur-1);snd.step();sayLetter()}
     else if(e.key==='ArrowRight'){cur=Math.min(2,cur+1);snd.step();sayLetter()}
     else if(e.key==='Enter'){if(!e.repeat&&clock-tableAt>0.4)save()}
+    else if(e.key==='Escape'){if(!e.repeat)skip()}
     else used_=false;
     if(used_)e.preventDefault();
     return;
@@ -1011,7 +1019,7 @@ function setMuted(m){
 }
 /* ---- the buttons under the game ----
    Real buttons and not canvas drawings, so the keyboard and screen readers get them for free. */
-var ui=document.getElementById('ui'),modesEl=document.getElementById('modes'),bb=document.getElementById('board'),sb=document.getElementById('share'),vb=document.getElementById('turn'),help=document.getElementById('help');
+var ui=document.getElementById('ui'),modesEl=document.getElementById('modes'),bb=document.getElementById('board'),sb=document.getElementById('share'),vb=document.getElementById('turn'),help=document.getElementById('help'),kb=document.getElementById('skip');
 function on(el,yes){if(el.hidden===yes)el.hidden=!yes}
 var shown='';
 function syncUI(){ // called on every frame, does something only when a screen changes
@@ -1024,6 +1032,7 @@ function syncUI(){ // called on every frame, does something only when a screen c
     b.addEventListener('click',function(){setMode(m)});modesEl.appendChild(b);
   });
   on(bb,state==='table'&&ranked()&&view!=='easy');bb.textContent=view==='run'?L.toAll:L.toRun[play]||'';
+  on(kb,state==='enter');kb.textContent=L.skip;
   on(sb,state==='table');sb.textContent=L.share;ob.textContent=L.options;tb.textContent=L.stats;on(tb,still);
   help.textContent=state==='enter'&&!easy?L.privacy:wants('(pointer:coarse)')?L.helpTouch:L.help;
   on(vb,upright()&&wants('(pointer:coarse)')&&(still||state==='paused'));vb.textContent=turned()?L.upright:L.sideways;
@@ -1148,6 +1157,7 @@ function gamepad(){
       else{cur=Math.max(0,Math.min(2,cur+(now.right?1:-1)));snd.step();sayLetter()}
     }
     if(edge('hop')&&clock-tableAt>0.4)save();
+    else if(edge('pause'))skip();
     return;
   }
   if(edge('hop')){
@@ -1166,6 +1176,7 @@ vb.addEventListener('click',function(){
   try{localStorage.setItem('wheelrun-turn',turn_)}catch(e){}
   layout();
 });
+kb.addEventListener('click',skip);
 bb.addEventListener('click',function(){view=view==='run'?'all':'run'});
 /* The browser's own share sheet where there is one (phones), else the clipboard. The link has the
    final slash because the Worker drops the query string when it redirects to add it. */

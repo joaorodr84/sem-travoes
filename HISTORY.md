@@ -183,3 +183,7 @@ turn them off.*
   address of its own, where the IP and country headers could be made up and the
   rate limits dodged. The API now asks for a key that only the Worker has.
   Hiding the API from players was not possible: their browser has to call it.
+- SEMTR-44 made saving a high score optional: "Don't save", Esc or a controller's
+  middle button goes to the table without writing or sending anything, local table
+  included, so there is one meaning of saving. Checked in headless Chrome from the
+  file. Not checked: the server table, a real controller.

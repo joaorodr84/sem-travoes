@@ -11,6 +11,8 @@ does now, not how it was built.
   its side even when the device's rotation is locked or an app's own browser
   never rotates, and the choice is remembered. On Android the game can also turn
   by itself when the phone does.
+- Saving a high score is optional: "Don't save" on the initials screen (also `Esc`, or
+  a controller's middle button) leaves it out of the table and sends nothing.
 
 ### Changed
 
