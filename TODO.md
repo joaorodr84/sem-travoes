@@ -53,3 +53,54 @@ that closes it; the priority changes, the ID never does.
   hop, pause, initials, connecting and disconnecting. **Left: try one real
   controller**, and see whether a controller button is enough to start the sound
   (if not, the game says so once).
+
+- **[P2] `SEMTR-45`** — Help and settings as their own screens, not pop-ups.
+  Today the options panel is a `<dialog>` over the game. Find a better design:
+  choosing help or settings swaps the whole view for that screen, with a close
+  or back button to return to the game.
+
+  - Design first (a sketch or short proposal for the owner to pick from), then build.
+  - Keep what the `<dialog>` gave for free: focus moved in and returned on close,
+    Escape to go back, screen reader labels. Keep the controls as HTML buttons.
+  - Must work sideways (`layout()`, `--vw`/`--vh`, classes `narrow`, `tiny`, `short`),
+    in high contrast, with `opt.calm`, and on a gamepad (SEMTR-35).
+  - A run in progress should pause when the screen opens (see SEMTR-24).
+  - **Follow-up:** find a similar layout for the flipstack game (`C:\Code\flipstack`)
+    once the design here is settled. Register it in that project's own `TASKS.md`
+    when we get to it.
+
+- **[P2] `SEMTR-46`** — Separate the help information from the settings menu.
+  Today both live in the same options panel. Split them into two places: settings
+  (toggles and choices) and help (how to play, controls, rules), each reachable on
+  its own.
+
+  - Closely tied to SEMTR-45: that one decides how a screen opens and closes, this
+    one decides what goes on which screen. Do SEMTR-45's design first, or together.
+  - Both texts go in `TEXT`, in both languages.
+
+- **[P3] `SEMTR-47`** — Export and import the player's information. Everything
+  lives in this browser's `localStorage` (keys `wheelrun-*`), so a new phone, a
+  cleared browser or another browser loses it. Let the player take it with them.
+  **Scope still to agree with the owner. Open questions, to answer before building:**
+
+  1. Do the settings (language, skin, contrast, keys, mute, and so on) and the
+     saved initials go in, or only the stats and scores?
+  2. A file you save and pick again, a code you copy and paste, or both? A file is
+     easier to keep; a code is easier on a phone.
+  3. On import: replace what is there, merge, or ask each time?
+
+  Starting point:
+
+  - What goes in: the stats (`wheelrun-stats`), streak, personal bests, local
+    score tables, ghost runs and seeds played. Open question: the settings
+    (language, skin, contrast, keys, mute, and so on) and the saved initials.
+  - How: export to a file or a copy-paste code, import by choosing the file or
+    pasting. A file is simpler to keep; a code is easier on a phone. Pick one or both.
+  - Import must validate before it writes anything: a version field, known keys
+    only, sane types and sizes. Ask before replacing existing data (replace or merge).
+    Never trust the file: a pasted score table must not reach the shared top 10.
+  - The shared top 10 is server side and out of scope; the file is for the
+    player's own data, so it can be edited by hand and proves nothing.
+  - Contains no IP address or other personal data beyond what the player typed.
+  - Lives on the settings screen (SEMTR-45, SEMTR-46); texts in `TEXT`, in both
+    languages; controls are HTML buttons.

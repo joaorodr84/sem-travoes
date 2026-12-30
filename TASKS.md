@@ -3,7 +3,7 @@
 Every task carries an ID of the form `SEMTR-<n>`. IDs are assigned once, never
 reused, and never renumbered.
 
-**Next ID to assign: `SEMTR-45`**
+**Next ID to assign: `SEMTR-48`**
 
 ## Open
 
@@ -12,6 +12,9 @@ reused, and never renumbered.
 | SEMTR-17 | Promote the other games on the game-over screen | open | |
 | SEMTR-24 | Check the touch controls and the pause | open (built, needs a real phone) | |
 | SEMTR-35 | Gamepad support | open (built, needs a real controller) | |
+| SEMTR-45 | Design: help and settings as their own screens, not pop-ups | open (design first) | |
+| SEMTR-46 | Separate the help information from the settings menu | open | |
+| SEMTR-47 | Export and import the player's information | open (scope to agree) | |
 
 ## Done
 
